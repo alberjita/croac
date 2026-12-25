@@ -33,5 +33,16 @@ class Data {
             hRam[i] = (float) (55 + 6 * i / (double) N); hFps[i] = (float) (118 + 16 * Math.sin(t * 0.8) + 9 * Math.sin(t * 2.2));
         }
     }
+    /** Los datos que mas ocupan, para medir hasta donde puede crecer la letra. */
+    static final int CASES = 3;
+    static Data widest(int i) {
+        Data d = new Data(); d.on = true;
+        d.time = "20:08"; d.date = "Mi\u00e9rcoles 28 de septiembre"; d.app = "Cyberpunk 2077 Phantom Liberty"; d.net = "Wi-Fi 5 GHz"; d.top = "chrome"; d.topV = 100;
+        d.cpu = d.gpu = d.ram = d.disk = d.battery = 100; d.cpuT = d.gpuT = 100; d.fps = 888; d.ping = 888; d.ramGb = 88.8; d.down = d.up = 888.8 * 1048576; d.charging = true;
+        if (i == 0) { d.song = "Bohemian Rhapsody"; d.artist = "Queen"; }
+        if (i == 1) d.ping = -1;
+        if (i == 2) { d.top = ""; d.app = "Escritorio"; d.down = d.up = 1000 * 1000; d.net = "Ethernet"; }
+        return d;
+    }
     private static void push(float[] a, float v) { System.arraycopy(a, 1, a, 0, N - 1); a[N - 1] = v; }
 }

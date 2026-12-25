@@ -120,7 +120,7 @@ namespace MonitorTablet
         public static void Order(string name, int value) { Send("K " + name + " " + value); }
         static void Changed(string k)
         {
-            if (k == "pulso" || k == "brillo" || k == "inactividad" || k == "sonido" || k == "modo" || k == "volumen" || k == "volcable") Order(k, Ajustes.De(k));
+            if (k == "pulso" || k == "letra" || k == "brillo" || k == "inactividad" || k == "sonido" || k == "modo" || k == "volumen" || k == "volcable") Order(k, Ajustes.De(k));
             else if (k == "panel") Repartir();
             else if (k == "calidad" || k == "procesador") Restart();
             else if (k == "resolucion" || k == "nitidez") { TcpClient v = video; if (v != null) v.Close(); }      // la tablet vuelve a llamar y recibe el tamano nuevo
@@ -331,7 +331,7 @@ namespace MonitorTablet
                     using (TcpClient c = l.AcceptTcpClient())
                     {
                         c.NoDelay = true; c.SendTimeout = 3000; control = c; cursor.Reset(); Estado.Conectada = true;
-                        foreach (string k in new[] { "inactividad", "modo", "volumen", "volcable", "sonido" }) Order(k, Ajustes.De(k)); Sonido.Reenviar = true; Order("pulso", Ajustes.De("pulso")); if (Ajustes.De("brillo") > 0) Order("brillo", Ajustes.De("brillo"));
+                        foreach (string k in new[] { "inactividad", "modo", "volumen", "volcable", "sonido" }) Order(k, Ajustes.De(k)); Sonido.Reenviar = true; Order("pulso", Ajustes.De("pulso")); Order("letra", Ajustes.De("letra")); if (Ajustes.De("brillo") > 0) Order("brillo", Ajustes.De("brillo"));
                         Order("oscuro", locked && Ajustes.Si("oscurecer") ? 1 : 0); refresh = true;
                         try
                         {
@@ -343,6 +343,7 @@ namespace MonitorTablet
                                 else if (m[0] == 27) { Zonas.Pantalla(m[2] << 8 | m[3], m[4] << 8 | m[5]); Repartir(); }
                                 else if (m[0] == 32) { byte[] t = new byte[m[2] << 8 | m[3]]; Flv.Full(n, t, t.Length); Estado.Modelo = Encoding.UTF8.GetString(t); }
                                 else if (m[0] == 26) { Estado.Corriente = (m[2] << 8 | m[3]) - 32768; Estado.Bateria = m[4] << 8 | m[5]; }
+                                else if (m[0] == 28) Estado.LetraMax = Math.Max(100, m[4] << 8 | m[5]);      // hasta donde puede crecer la letra en este estilo
                                 else if (m[0] == 24) { Estado.Retraso = m[2] << 8 | m[3]; Estado.Cortes = m[4] << 8 | m[5]; }
                                 else if (m[0] == 25) Ajustes.Pon(m[3] == 1 ? "volcable" : "volumen", m[4] << 8 | m[5]);     // lo cambiaron en la tablet o en los audifonos
                                 else if (m[0] == 31) { byte[] t = new byte[m[2] << 8 | m[3]]; Flv.Full(n, t, t.Length); Estado.Bluetooth = Encoding.UTF8.GetString(t); }

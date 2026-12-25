@@ -155,12 +155,25 @@ namespace MonitorTablet
 
         void Panel(StackPanel p)
         {
+            Fila(p, "Tama\u00f1o de letra", "La barra llega hasta donde cabe todo. El m\u00e1ximo cambia con el estilo y con la posici\u00f3n.", Letra());
             Fila(p, "Actualizar los datos cada", "CPU, GPU, RAM, temperaturas y FPS. El reloj siempre va en hora.", Tramos("datos", new[] { 1, 2, 3, 5, 10, 30 }, " s"));
             Fila(p, "Comprobar internet cada", "Marca el ritmo del ping y del electrocardiograma.", Tramos("internet", new[] { 3, 5, 10, 30, 60 }, " s"));
             Fila(p, "Electrocardiograma animado", "Si lo apagas, queda una l\u00ednea fija.", Llave("pulso"));
             Fila(p, "Reloj de 24 horas", "Apagado, las 20:45 se ven como 08:45.", Llave("hora24"));
             Fila(p, "Mostrar la m\u00fasica", "Canci\u00f3n y artista de lo que suena en la PC.", Llave("musica"));
             Fila(p, "Mostrar el programa m\u00e1s activo", "El que m\u00e1s procesador usa, cuando no hay m\u00fasica.", Llave("programa"));
+        }
+
+        /// Tamano de la letra del panel. El final de la barra lo dice la tablet: depende del estilo y de la posicion.
+        StackPanel Letra()
+        {
+            StackPanel b = new StackPanel(); b.Orientation = Orientation.Horizontal; Slider v = new Slider(); v.Minimum = 80; v.Width = 210; v.SmallChange = 5; v.LargeChange = 10; v.TickFrequency = 5; v.IsSnapToTickEnabled = true; v.IsMoveToPointEnabled = true;
+            TextBlock n = new TextBlock(); n.Width = 48; n.TextAlignment = TextAlignment.Right; n.VerticalAlignment = VerticalAlignment.Center;
+            bool propio = false;       // cambia la barra, no el ajuste: se guarda lo pedido aunque este estilo no llegue
+            Action ver = delegate { if (v.IsMouseCaptureWithin) return; propio = true; v.Maximum = Estado.LetraMax; v.Value = Math.Min(Ajustes.De("letra"), Estado.LetraMax); n.Text = (int)v.Value + " %"; propio = false; };
+            ver(); sync.Add(ver);
+            v.ValueChanged += delegate { n.Text = (int)v.Value + " %"; if (!cargando && !propio) Ajustes.Pon("letra", (int)v.Value); };
+            System.Windows.Automation.AutomationProperties.SetName(v, "Tama\u00f1o de letra"); b.Children.Add(v); b.Children.Add(n); return b;
         }
 
         void Estilos(StackPanel p)

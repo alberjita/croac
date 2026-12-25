@@ -132,6 +132,7 @@ Las marcas se guardan para cada tamaño de pantalla, así que puedes alternar en
 - **Girar:** en **Pantalla**, o con la flecha de la tablet. Hay cuatro posiciones y la parte rota queda siempre apagada.
 - **Sitio del monitor:** ponlo donde quieras en *Configuración de Windows > Pantalla*. Croac no lo mueve.
 - **Estilo del panel:** en **Estilos**, o con los cuatro cuadritos de la tablet.
+- **Tamaño de letra:** en **Panel de datos**, del 80 % al máximo que cabe. La tablet mide ese máximo con los datos más anchos: va del 140 al 200 %, según el estilo y la posición. Con letra grande, los nombres largos se recortan antes.
 
 ### 6. Ajusta el video
 

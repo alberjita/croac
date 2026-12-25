@@ -45,6 +45,7 @@ public class MainActivity extends Activity implements Dashboard.Actions, Link.Or
         FrameLayout root = new FrameLayout(this);
         root.setBackgroundColor(Color.BLACK);
         dashboard = new Dashboard(this, this, prefs.getInt("estilo", 0));
+        dashboard.setLetter(prefs.getInt("letra", 100));
         cursor = new CursorLayer();
         box = new FrameLayout(this);
         box.setPivotX(0); box.setPivotY(0);
@@ -134,18 +135,22 @@ public class MainActivity extends Activity implements Dashboard.Actions, Link.Or
     }
     public void styleChanged(int i) { prefs.edit().putInt("estilo", i).apply(); report(); }
 
+    public void letterLimit(int v) { link.number(28, v); }
+
     /** Avisa a la PC del estilo, la posicion y el brillo actuales, para que su ventana este al dia. */
     private void report() {
         int b = android.provider.Settings.System.getInt(getContentResolver(), android.provider.Settings.System.SCREEN_BRIGHTNESS, 128);
         link.number(23, dashboard.style() << 24 | position.index << 16 | (brightness > 0 ? brightness : Math.max(1, b * 100 / 255)));
     }
-    public void connected() { runOnUiThread(new Runnable() { public void run() { stayAwake(true); link.number(27, Position.width << 16 | Position.height); link.text(32, (android.os.Build.MANUFACTURER.equals("unknown") ? "" : android.os.Build.MANUFACTURER + " ") + android.os.Build.MODEL); report(); link.text(30, phones.name()); link.text(31, sent = phones.state()); } }); }
+    public void connected() { runOnUiThread(new Runnable() { public void run() { stayAwake(true); link.number(27, Position.width << 16 | Position.height); link.text(32, (android.os.Build.MANUFACTURER.equals("unknown") ? "" : android.os.Build.MANUFACTURER + " ") + android.os.Build.MODEL); report(); link.number(28, dashboard.letterLimit()); link.text(30, phones.name()); link.text(31, sent = phones.state()); } }); }
 
     public void order(final String name, final int v) {
         runOnUiThread(new Runnable() { public void run() {
             if (name.equals("estilo")) dashboard.setStyle(v);
             else if (name.equals("posicion")) { if (position.index != v) move(Position.of(v)); }
             else if (name.equals("pulso")) dashboard.setPulse(v != 0);
+            else if (name.equals("letra")) { prefs.edit().putInt("letra", v).apply(); dashboard.setLetter(v); }
+            else if (name.equals("medir")) dashboard.measure(v == 2 ? getExternalFilesDir(null) : null);
             else if (name.equals("brillo")) { brightness = v; light(); }
             else if (name.equals("inactividad")) prefs.edit().putInt("inactividad", v).apply();
             else if (name.equals("sonido")) phones.setSound(v != 0);

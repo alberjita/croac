@@ -13,6 +13,7 @@ namespace MonitorTablet
             { "datos", 1 },        // segundos entre actualizaciones del panel
             { "internet", 5 },     // segundos entre comprobaciones de internet
             { "panel", 1 },        // reservar sitio en la tablet para los datos de la PC
+            { "letra", 100 },      // tamano de la letra del panel, en porcentaje; la tablet no pasa del que cabe en cada estilo
             { "pulso", 1 },        // electrocardiograma animado
             { "hora24", 1 }, { "musica", 1 }, { "programa", 1 },
             { "brillo", 0 },       // 0 = el que tenga la tablet; si no, porcentaje
@@ -78,7 +79,7 @@ namespace MonitorTablet
         public static volatile string Aviso = "", Nueva = "", NuevaNombre = "", Modelo = ""; public static volatile bool Instalando;
         public static volatile string Audifonos = "", Bluetooth = "0\t0\t0\t"; public static volatile int Retraso, Cortes;
         public static volatile bool Conectada;
-        public static volatile int Cuadros, Decodificador, Cable, Estilo, Posicion, Brillo = 50, Caudal, Corriente = -32768, Bateria;   // tiempos en decimas de ms
+        public static volatile int Cuadros, Decodificador, Cable, Estilo, Posicion, Brillo = 50, LetraMax = 100, Caudal, Corriente = -32768, Bateria;   // tiempos en decimas de ms
         public static readonly string[] Estilos = { "Minimalista", "Anillos", "Terminal", "Reloj", "Ecualizador", "Gr\u00e1ficas", "Mosaico", "Segmentos", "Tablero", "8 bits" };
         public static readonly string[] Posiciones = { "Vertical", "C\u00e1mara derecha", "De cabeza", "C\u00e1mara izquierda" };
     }

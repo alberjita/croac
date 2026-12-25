@@ -15,7 +15,7 @@ import org.json.JSONObject;
 
 /** Panel de datos: 400x640 en vertical, 640x400 acostada. El dibujo lo hace el estilo elegido. */
 class Dashboard extends FrameLayout {
-    interface Actions { void rotate(); void playPause(); void styleChanged(int i); void headphones(boolean list); }
+    interface Actions { void rotate(); void playPause(); void styleChanged(int i); void headphones(boolean list); void letterLimit(int percent); }
     /** Bluetooth: 0 apagado, 1 encendido, 2 con audifonos. */
     private volatile int blue;
     void setBlue(int v) { if (v != blue) { blue = v; postInvalidate(); } }
@@ -78,6 +78,31 @@ class Dashboard extends FrameLayout {
     }
 
     int style() { return style; }
+    // Tamano de la letra: el que se pide, en porcentaje, y el mayor que cabe en cada estilo (en vertical y acostada).
+    private int letter = 100, told;
+    private final int[][] limits = new int[styles.length][2];
+    void setLetter(int v) { letter = v; invalidate(); }
+    int letterLimit() { return told; }
+    private int limit(int i, boolean wide) {
+        int k = wide ? 1 : 0;
+        if (limits[i][k] == 0) { String[] why = {""}; styles[i].ui = this; limits[i][k] = styles[i].limit(wide ? 640 : 400, wide ? 400 : 640, wide, why); android.util.Log.i("MonitorTablet", "letra " + styles[i].name + (wide ? " acostada " : " vertical ") + limits[i][k] + " %: " + why[0]); }
+        return limits[i][k];
+    }
+    /** Pruebas: mide todos los estilos y lo deja en el registro. Con carpeta, guarda ademas dibujos al 100 % y al maximo. */
+    void measure(java.io.File dir) {
+        for (int i = 0; i < styles.length; i++) for (int k = 0; k < 2; k++) {
+            limits[i][k] = 0; int top = limit(i, k == 1); if (dir == null) continue;
+            Style s = styles[i]; float z = s.z; EcgView.Look saved = wanted;
+            for (int v : new int[] {100, top}) for (int n = 0; n < Data.CASES; n++) {
+                android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(k == 1 ? 640 : 400, k == 1 ? 400 : 640, android.graphics.Bitmap.Config.ARGB_8888); Canvas c = new Canvas(b); c.drawColor(0xFF000000);
+                s.z = v / 100f; wanted = null; s.draw(c, Data.widest(n), b.getWidth(), b.getHeight(), k == 1); buttons(c, b.getWidth(), k == 1, s);
+                if (wanted != null) { p.setStyle(Paint.Style.STROKE); p.setColor(0xFF808080); p.setStrokeWidth(1); c.drawRect(wanted.l, wanted.t, wanted.r, wanted.b, p); }
+                try (java.io.FileOutputStream o = new java.io.FileOutputStream(new java.io.File(dir, (i + 1) + (k == 1 ? "a" : "v") + n + (v == top ? "max" : "100") + ".png"))) { b.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, o); } catch (java.io.IOException e) { android.util.Log.i("MonitorTablet", "" + e); }
+            }
+            s.z = z; wanted = saved;
+        }
+        invalidate();
+    }
     void setStyle(int i) {
         i = Math.max(0, Math.min(styles.length - 1, i));
         if (i == style) return;
@@ -90,6 +115,12 @@ class Dashboard extends FrameLayout {
 
     @Override protected synchronized void onDraw(Canvas c) {
         c.drawColor(0xFF000000);
+        int w = getWidth(), h = getHeight();
+        Style s = styles[style];
+        s.ui = this;
+        final int top = limit(style, w > h);
+        s.z = Math.min(letter, top) / 100f;
+        if (top != told) { told = top; post(new Runnable() { public void run() { actions.letterLimit(top); } }); }
         musicHit.setEmpty();
         wanted = null;
         Intent i = getContext().registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
@@ -97,13 +128,11 @@ class Dashboard extends FrameLayout {
             d.battery = i.getIntExtra(BatteryManager.EXTRA_LEVEL, 0);
             d.charging = i.getIntExtra(BatteryManager.EXTRA_STATUS, 0) == BatteryManager.BATTERY_STATUS_CHARGING;
         }
-        int w = getWidth(), h = getHeight();
-        Style s = styles[style];
-        s.ui = this;
         if (d.on) s.draw(c, d, w, h, w > h);
         else {
             s.text(c, "Sin conexi\u00f3n", 28, h / 2f, 34, s.ink, Style.LIGHT, Paint.Align.LEFT);
-            s.text(c, "Esperando a la PC por USB", 28, h / 2f + 34, 19, s.dim, Style.REGULAR, Paint.Align.LEFT);
+            float t = Math.min(19 * s.z, 19 * (w - 56) / s.width("Esperando a la PC por USB", 19, Style.REGULAR) * s.z);
+            s.raw(c, "Esperando a la PC por USB", 28, h / 2f + 16 + 18 * s.z, t, s.dim, Style.REGULAR, Paint.Align.LEFT);
         }
         buttons(c, w, w > h, s);
         if (named != 0 && SystemClock.uptimeMillis() - named < 1600) {
