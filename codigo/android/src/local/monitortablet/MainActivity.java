@@ -25,6 +25,7 @@ public class MainActivity extends Activity implements Dashboard.Actions, Link.Or
     private HeadphonesPanel panel;
     private FrameLayout box;
     private GridView grid;
+    private android.view.SurfaceView over;      // donde se dibuja el cursor
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -50,6 +51,7 @@ public class MainActivity extends Activity implements Dashboard.Actions, Link.Or
         link = new Link(dashboard, cursor, this);
         screen = new ScreenView(this, link, cursor);
         root.addView(screen);
+        if (android.os.Build.VERSION.SDK_INT >= 29) { over = cursor.host(this); root.addView(over); }
         root.addView(cursor.fallback(this));
         box.addView(dashboard);
         root.addView(box);
@@ -85,6 +87,7 @@ public class MainActivity extends Activity implements Dashboard.Actions, Link.Or
             box.setScaleX(k); box.setScaleY(k);
         }
         place(screen, p.windows);
+        if (over != null) place(over, p.windows);
         cursor.origin(p.windows);
         grid.rotation = p.rotation; grid.invalidate();
         screen.setPosition(p);
@@ -168,7 +171,7 @@ public class MainActivity extends Activity implements Dashboard.Actions, Link.Or
         link.number(26, Math.max(0, Math.min(65535, ma + 32768)) << 16 | (charging ? 256 : 0) | m.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY));
     }
     /** La cuadricula tapa tambien el video y el cursor, que van en capas aparte. */
-    private void root(boolean covered) { screen.setVisibility(covered ? View.INVISIBLE : View.VISIBLE); }
+    private void root(boolean covered) { screen.setVisibility(covered ? View.INVISIBLE : View.VISIBLE); if (over != null) over.setVisibility(screen.getVisibility()); }
     public void lost() { runOnUiThread(new Runnable() { public void run() { sleep(); } }); }
 
     /** La PC se apaga: vuelve al menu de inicio de la tablet y deja que la pantalla se apague por inactividad. */

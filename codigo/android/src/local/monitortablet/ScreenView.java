@@ -31,17 +31,15 @@ class ScreenView extends SurfaceView implements SurfaceHolder.Callback2 {
     public void surfaceCreated(SurfaceHolder h) { startWorker(); }
     public void surfaceChanged(SurfaceHolder h, int f, int w, int hh) {
         if (worker == null) startWorker();
-        else cursor.attach(this);   // al girar, Android puede sustituir la superficie del video
     }
-    public void surfaceRedrawNeeded(SurfaceHolder h) { if (worker != null) cursor.attach(this); }
-    public void surfaceDestroyed(SurfaceHolder h) { stopWorker(); cursor.detach(); }
+    public void surfaceRedrawNeeded(SurfaceHolder h) { }
+    public void surfaceDestroyed(SurfaceHolder h) { stopWorker(); }
 
     /** Solo arranca cuando la superficie ya tiene el tamano de la posicion actual. */
     private void startWorker() {
         android.graphics.Rect s = getHolder().getSurfaceFrame();
         if (worker != null || position == null || !getHolder().getSurface().isValid()
                 || s.width() != position.windows.width() || s.height() != position.windows.height()) return;
-        cursor.attach(this);
         worker = new Worker(getHolder().getSurface(), position);
         worker.start();
     }
@@ -96,7 +94,9 @@ class ScreenView extends SurfaceView implements SurfaceHolder.Callback2 {
             int zw = pos.windows.width(), zh = pos.windows.height();      // la PC ajusta el monitor a esta posicion y a este tamano
             sock.getOutputStream().write(new byte[] {(byte) pos.index, (byte) (zw >> 8), (byte) zw, (byte) (zh >> 8), (byte) zh});
             DataInputStream in = new DataInputStream(new BufferedInputStream(sock.getInputStream(), 1 << 17));
-            int size = in.readInt(), n = in.readInt();   // tamano de la imagen; despues espera al primer cuadro antes de abrir el decodificador
+            int size = in.readInt(), n;
+            cursor.video(size >>> 16, size & 0xffff);
+            n = in.readInt();   // despues del tamano, espera al primer cuadro antes de abrir el decodificador
             MediaFormat f = MediaFormat.createVideoFormat("video/avc", size >>> 16, size & 0xffff);
             f.setInteger("vdec-lowlatency", 1);   // clave de MediaTek; otros la ignoran
             f.setInteger(MediaFormat.KEY_PRIORITY, 0);

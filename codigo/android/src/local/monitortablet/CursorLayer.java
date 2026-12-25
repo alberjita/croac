@@ -18,9 +18,12 @@ class CursorLayer {
     /** Antes de Android 10 no hay capas propias: el cursor es una vista normal encima del video. */
     private static final boolean OLD = android.os.Build.VERSION.SDK_INT < 29;
     private android.widget.ImageView view;
-    private int left, top;
+    private int left, top, zoneW = 1, zoneH = 1;
+    private volatile int videoW, videoH;
+    /** Medida del monitor de Windows, para llevar el cursor a pixeles de la tablet. */
+    void video(int w, int h) { videoW = w; videoH = h; place(); }
     android.view.View fallback(android.content.Context c) { view = new android.widget.ImageView(c); view.setLayoutParams(new android.widget.FrameLayout.LayoutParams(-2, -2)); view.setVisibility(android.view.View.GONE); return view; }
-    void origin(Rect windows) { left = windows.left; top = windows.top; }
+    synchronized void origin(Rect windows) { left = windows.left; top = windows.top; zoneW = windows.width(); zoneH = windows.height(); }
     private static final int SIZE = 128;
     private final Rect src = new Rect(0, 0, SIZE, SIZE), dst = new Rect();
     private SurfaceControl layer;
@@ -29,8 +32,23 @@ class CursorLayer {
     private int hx, hy, x, y;
     private boolean shown;
 
-    /** Se llama cuando el video tiene superficie nueva (al abrir y al girar). */
-    synchronized void attach(SurfaceView video) {
+    /**
+     * Superficie transparente encima del video, solo para colgar de ella el cursor. No puede colgar del propio video:
+     * Android escala las capas hijas segun el bufer del decodificador, que cada chip redondea a su manera, y el cursor se desviaba.
+     */
+    SurfaceView host(android.content.Context c) {
+        final SurfaceView v = new SurfaceView(c);
+        v.setZOrderMediaOverlay(true); v.getHolder().setFormat(PixelFormat.TRANSLUCENT);
+        v.getHolder().addCallback(new android.view.SurfaceHolder.Callback2() {
+            public void surfaceCreated(android.view.SurfaceHolder h) { attach(v); }
+            public void surfaceChanged(android.view.SurfaceHolder h, int f, int w, int hh) { attach(v); }      // al girar puede ser otra
+            public void surfaceRedrawNeeded(android.view.SurfaceHolder h) { attach(v); }
+            public void surfaceDestroyed(android.view.SurfaceHolder h) { detach(); }
+        });
+        return v;
+    }
+
+    private synchronized void attach(SurfaceView video) {
         detach();
         if (OLD) return;
         layer = new SurfaceControl.Builder().setParent(video.getSurfaceControl()).setName("cursor")
@@ -40,7 +58,7 @@ class CursorLayer {
         place();
     }
 
-    synchronized void detach() {
+    private synchronized void detach() {
         if (layer == null) return;
         surface.release();
         new SurfaceControl.Transaction().reparent(layer, null).apply();
@@ -78,14 +96,16 @@ class CursorLayer {
         surface.unlockCanvasAndPost(c);
     }
 
-    private void place() {
+    private synchronized void place() {
+        final float kx = videoW > 0 ? zoneW / (float) videoW : 1, ky = videoH > 0 ? zoneH / (float) videoH : 1;
         if (OLD) {
-            final int px = left + x - hx, py = top + y - hy; final boolean on = shown && shape != null;
-            view.post(new Runnable() { public void run() { view.setTranslationX(px); view.setTranslationY(py); view.setVisibility(on ? android.view.View.VISIBLE : android.view.View.GONE); } });
+            final float px = left + (x - hx) * kx, py = top + (y - hy) * ky; final boolean on = shown && shape != null;
+            view.post(new Runnable() { public void run() { view.setPivotX(0); view.setPivotY(0); view.setScaleX(kx); view.setScaleY(ky); view.setTranslationX(px); view.setTranslationY(py); view.setVisibility(on ? android.view.View.VISIBLE : android.view.View.GONE); } });
             return;
         }
         if (layer == null) return;
-        dst.set(x - hx, y - hy, x - hx + SIZE, y - hy + SIZE);
+        int l = Math.round((x - hx) * kx), t0 = Math.round((y - hy) * ky);
+        dst.set(l, t0, l + Math.round(SIZE * kx), t0 + Math.round(SIZE * ky));
         SurfaceControl.Transaction t = new SurfaceControl.Transaction();
         t.setLayer(layer, 10).setVisibility(layer, shown && shape != null);
         t.setGeometry(layer, src, dst, Surface.ROTATION_0).apply();
