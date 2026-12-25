@@ -54,16 +54,18 @@ namespace MonitorTablet
         }
         public static int De(string k) { lock (v) return v[k]; }
         public static bool Si(string k) { return De(k) != 0; }
-        public static void Pon(string k, int n)
+        public static void Pon(string k, int n) { if (Poner(k, n)) { Action<string> c = Cambio; if (c != null) c(k); } }
+        /// Guarda sin avisar. Falso si ya estaba asi.
+        public static bool Poner(string k, int n)
         {
             lock (v)
             {
-                if (v[k] == n) return;
+                if (v[k] == n) return false;
                 v[k] = n;
                 List<string> l = new List<string>(); foreach (KeyValuePair<string, int> p in v) l.Add(p.Key + "=" + p.Value);
                 try { File.WriteAllLines(file, l.ToArray()); } catch (IOException e) { Program.Log("config: " + e.Message); }
             }
-            Action<string> c = Cambio; if (c != null) c(k);
+            return true;
         }
     }
 

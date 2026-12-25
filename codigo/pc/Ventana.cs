@@ -216,8 +216,8 @@ namespace MonitorTablet
             Fila(p, "Pantalla t\u00e1ctil", "Controla Windows tocando la tablet.", Llave("tactil"));
         }
 
-        // resolucion, cuadros por segundo y megabits de cada modo
-        static readonly int[][] modos = { new[] { 75, 30, 8 }, new[] { 100, 60, 16 }, new[] { 100, 120, 24 } };
+        // resolucion, cuadros por segundo y megabits de cada modo. Bajar la resolucion casi no ahorra (4 mA de 390): lo que cuenta son los cuadros
+        static readonly int[][] modos = { new[] { 100, 30, 8 }, new[] { 100, 60, 16 }, new[] { 100, 120, 24 } };
         void VideoPagina(StackPanel p)
         {
             TextBlock e = new TextBlock(); e.FontSize = 15; e.TextWrapping = TextWrapping.Wrap; e.LineHeight = 22; e.Margin = new Thickness(0, 0, 0, 16); p.Children.Add(e);
@@ -240,7 +240,7 @@ namespace MonitorTablet
             Fila(p, "Modo", "Ajusta las tres opciones de abajo. \u00abEquilibrado\u00bb va casi igual de r\u00e1pido y gasta menos.", b);
             // Solo las que el monitor virtual ofrece y tienen sentido en esta pantalla.
             List<int> tam = new List<int>(); List<string> medidas = new List<string>();
-            foreach (int z in new[] { 50, 75, 100, 125, 150 }) { int a = VirtualDisplay.BW * z / 100, h = VirtualDisplay.BH * z / 100, g2 = Math.Max(a, h); if (z != 100 && (g2 < 500 || g2 > 1920) || tam.Count == 4) continue; tam.Add(z); medidas.Add(a + " \u00d7 " + h); }
+            foreach (int z in new[] { 50, 75, 100, 125, 150 }) { int a = VirtualDisplay.BW * z / 100, h = VirtualDisplay.BH * z / 100, g2 = Math.Max(a, h); if (!VirtualDisplay.Cabe(z) || z != 100 && g2 > 1920 || tam.Count == 4) continue; tam.Add(z); medidas.Add(a + " \u00d7 " + h); }
             Fila(p, "Resoluci\u00f3n", "M\u00e1s alta: caben m\u00e1s cosas, con letra m\u00e1s peque\u00f1a. La de tu tablet es " + VirtualDisplay.BW + " \u00d7 " + VirtualDisplay.BH + ".", Tramos("resolucion", tam.ToArray(), null, medidas.ToArray()));
             Fila(p, "Cuadros por segundo", "La tablet muestra 60. Con 120 el retraso casi no baja y gasta m\u00e1s; con 30 ahorra.", Tramos("cuadros", new[] { 30, 60, 120 }, ""));
             Fila(p, "Calidad de imagen", "M\u00e1s calidad da texto m\u00e1s n\u00edtido con movimiento.", Tramos("calidad", new[] { 8, 16, 24, 40 }, null, "8 Mb/s", "16 Mb/s", "24 Mb/s", "40 Mb/s"));

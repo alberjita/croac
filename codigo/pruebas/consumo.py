@@ -16,7 +16,7 @@ def carga(fps, seg):
     m = re.findall(r'video de \S+ en (-?\d+),(-?\d+)', open(P + '/registro.txt', encoding='utf-8').read())[-1]
     return subprocess.Popen([R + '/build/pruebas/Carga.exe', m[0], m[1], '1000', '1200', str(seg), str(fps)])
 base = dict(cuadros=120, calidad=24, resolucion=100, pulso=1, brillo=40, sonido=1)
-casos = [('120 fps, 24 Mb/s', {}, 120), ('Rapido: 60 fps, 16 Mb/s', dict(cuadros=60, calidad=16), 120), ('Ahorro: 30 fps, 8 Mb/s, 75 %', dict(cuadros=30, calidad=8, resolucion=75), 120),
+casos = [('120 fps, 24 Mb/s', {}, 120), ('Rapido: 60 fps, 16 Mb/s', dict(cuadros=60, calidad=16), 120), ('Ahorro: 30 fps, 8 Mb/s', dict(cuadros=30, calidad=8), 120),
          ('imagen quieta', dict(cuadros=60, calidad=16), 0), ('quieta y sin sonido', dict(cuadros=60, calidad=16, sonido=0), 0), ('quieta, sin sonido, brillo 20 %', dict(cuadros=60, calidad=16, sonido=0, brillo=20), 0)]
 r = {n: [] for n, _, _ in casos}
 try:

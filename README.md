@@ -61,7 +61,7 @@ Medido con la corriente real de la batería de la tablet, sobre la misma animaci
 |---|---|
 | **Rápido:** 120 cuadros, 24 Mb/s | referencia |
 | **Equilibrado:** 60 cuadros, 16 Mb/s | unos 95 mA menos |
-| **Ahorro:** 30 cuadros, 8 Mb/s, 600 × 480 | unos 125 mA menos |
+| **Ahorro:** 30 cuadros, 8 Mb/s | unos 125 mA menos |
 | Imagen quieta, en cualquier modo | unos 135 mA menos |
 
 La tablet solo muestra 60 imágenes por segundo, así que «Rápido» apenas gana 2 ms. Puedes repetir la prueba con [`consumo.py`](codigo/pruebas/consumo.py).
@@ -143,7 +143,7 @@ En **Video** elige un modo:
 | **Ahorro** | Si la batería de la tablet baja estando enchufada, o si va justa de potencia |
 | **Rápido** | Si quieres rascar los últimos 2 ms |
 
-La **resolución** cambia el tamaño del escritorio: más alta, caben más cosas con letra más pequeña. Las opciones salen de la medida de tu pantalla.
+La **resolución** cambia el tamaño del escritorio: más alta, caben más cosas con letra más pequeña. Las opciones salen de la medida de tu pantalla. Croac no ofrece menos de 660 puntos de ancho, porque los navegadores no se encogen más y las webs saldrían cortadas.
 
 Croac comprime el video con la tarjeta gráfica (NVIDIA, AMD o Intel). Si no hay ninguna compatible, usa el procesador.
 
