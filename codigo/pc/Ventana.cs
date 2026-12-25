@@ -216,8 +216,8 @@ namespace MonitorTablet
             Fila(p, "Pantalla t\u00e1ctil", "Controla Windows tocando la tablet.", Llave("tactil"));
         }
 
-        // resolucion, cuadros por segundo y megabits de cada modo. Bajar la resolucion casi no ahorra (4 mA de 390): lo que cuenta son los cuadros
-        static readonly int[][] modos = { new[] { 100, 30, 8 }, new[] { 100, 60, 16 }, new[] { 100, 120, 24 } };
+        // cuadros por segundo y megabits de cada modo. La resolucion no entra: casi no ahorra (4 mA de 390) y cambia el tamano de la letra
+        static readonly int[][] modos = { new[] { 30, 8 }, new[] { 60, 16 }, new[] { 120, 24 } };
         void VideoPagina(StackPanel p)
         {
             TextBlock e = new TextBlock(); e.FontSize = 15; e.TextWrapping = TextWrapping.Wrap; e.LineHeight = 22; e.Margin = new Thickness(0, 0, 0, 16); p.Children.Add(e);
@@ -233,15 +233,19 @@ namespace MonitorTablet
             for (int i = 0; i < 3; i++)
             {
                 int[] m = modos[i]; RadioButton r = new RadioButton(); r.Style = E("Tramo"); r.GroupName = "modovideo"; r.Content = n[i]; g.Children.Add(r);
-                Func<bool> es = delegate { return Ajustes.De("resolucion") == m[0] && Ajustes.De("cuadros") == m[1] && Ajustes.De("calidad") == m[2]; };
-                r.IsChecked = es(); r.Checked += delegate { if (!cargando) { Ajustes.Pon("cuadros", m[1]); Ajustes.Pon("calidad", m[2]); Ajustes.Pon("resolucion", m[0]); } };
+                Func<bool> es = delegate { return Ajustes.De("cuadros") == m[0] && Ajustes.De("calidad") == m[1]; };
+                r.IsChecked = es(); r.Checked += delegate { if (!cargando) { Ajustes.Pon("cuadros", m[0]); Ajustes.Pon("calidad", m[1]); } };
                 sync.Add(delegate { r.IsChecked = es(); });
             }
-            Fila(p, "Modo", "Ajusta las tres opciones de abajo. \u00abEquilibrado\u00bb va casi igual de r\u00e1pido y gasta menos.", b);
-            // Solo las que el monitor virtual ofrece y tienen sentido en esta pantalla.
-            List<int> tam = new List<int>(); List<string> medidas = new List<string>();
-            foreach (int z in new[] { 50, 75, 100, 125, 150 }) { int a = VirtualDisplay.BW * z / 100, h = VirtualDisplay.BH * z / 100, g2 = Math.Max(a, h); if (!VirtualDisplay.Cabe(z) || z != 100 && g2 > 1920 || tam.Count == 4) continue; tam.Add(z); medidas.Add(a + " \u00d7 " + h); }
-            Fila(p, "Resoluci\u00f3n", "M\u00e1s alta: caben m\u00e1s cosas, con letra m\u00e1s peque\u00f1a. La de tu tablet es " + VirtualDisplay.BW + " \u00d7 " + VirtualDisplay.BH + ".", Tramos("resolucion", tam.ToArray(), null, medidas.ToArray()));
+            Fila(p, "Modo", "Ajusta los cuadros y la calidad. \u00abEquilibrado\u00bb va casi igual de r\u00e1pido y gasta menos.", b);
+            List<int> tam = new List<int>(); List<string> medidas = new List<string>(); int justa = VirtualDisplay.Justa;
+            SortedDictionary<int, bool> zs = new SortedDictionary<int, bool>(); foreach (int z in new[] { 50, 75, 100, 125, 150 }) zs[z] = true; if (justa > 50 && justa < 150) zs[justa] = true;
+            foreach (int z in zs.Keys)
+            {
+                int a = VirtualDisplay.BW * z / 100, h = VirtualDisplay.BH * z / 100; if (z == justa) { a = (a + 7) / 8 * 8; h = (h + 7) / 8 * 8; }
+                if (z != 100 && (Math.Min(a, h) < 440 || Math.Max(a, h) > 1920) || tam.Count == 4) continue; tam.Add(z); medidas.Add(a + " \u00d7 " + h);
+            }
+            Fila(p, "Resoluci\u00f3n", "Cuanto m\u00e1s baja, m\u00e1s grande se ve la letra. Con menos de 660 de ancho, Opera GX se sale por la derecha.", Tramos("resolucion", tam.ToArray(), null, medidas.ToArray()));
             Fila(p, "Cuadros por segundo", "La tablet muestra 60. Con 120 el retraso casi no baja y gasta m\u00e1s; con 30 ahorra.", Tramos("cuadros", new[] { 30, 60, 120 }, ""));
             Fila(p, "Calidad de imagen", "M\u00e1s calidad da texto m\u00e1s n\u00edtido con movimiento.", Tramos("calidad", new[] { 8, 16, 24, 40 }, null, "8 Mb/s", "16 Mb/s", "24 Mb/s", "40 Mb/s"));
             Fila(p, "Imagen congelada o con fallos", "Vuelve a empezar la transmisi\u00f3n. Tarda un segundo.", Boton("Reconectar imagen", Program.Restart));

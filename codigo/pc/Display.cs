@@ -14,10 +14,15 @@ namespace MonitorTablet
         public static int W = BW, H = BH;     // tamano del monitor: cambia con el giro y con la resolucion elegida
         int cw, ch;                           // con que tamano se creo
         /// Calcula el tamano. El controlador ofrece el 50, 75, 100, 125 y 150 % del original; la tablet ajusta la imagen a su zona.
-        public const int Util = 660;          // Opera GX no se encoge mas que esto, y Chrome para en 500: con menos, las webs salen cortadas
-        /// Por debajo del tamano original solo si, tambien girada, caben las ventanas.
-        public static bool Cabe(int z) { return z >= 100 || Math.Min(BW, BH) * z / 100 >= Util; }
-        public static void Size(int w, int h) { BW = w; BH = h; int z = Ajustes.De("resolucion"); if (!Cabe(z)) { z = 100; Ajustes.Poner("resolucion", z); } BW = w; BH = h; W = w * z / 100; H = h * z / 100; }
+        public const int Util = 660;          // Opera GX no se encoge mas que esto, y Chrome para en unos 500: con menos, sus ventanas se salen
+        static bool DeFabrica(int z) { return z == 50 || z == 75 || z == 100 || z == 125 || z == 150; }      // las que el controlador ofrece sin crear otro monitor
+        /// El porcentaje mas bajo en el que cabe Opera GX con cualquier giro: la letra mas grande sin cortar nada.
+        public static int Justa { get { return (Util * 100 + Math.Min(BW, BH) - 1) / Math.Min(BW, BH); } }
+        public static void Size(int w, int h)
+        {
+            int z = Ajustes.De("resolucion"); BW = w; BH = h; W = w * z / 100; H = h * z / 100;
+            if (!DeFabrica(z)) { W = (W + 7) / 8 * 8; H = (H + 7) / 8 * 8; }
+        }
 
         static Guid iface = new Guid("e5bcc234-1e0c-418a-a0d4-ef8b7501414d");
         static readonly Guid monitor = new Guid("7d2f6a10-52c1-4b7e-9a51-800640850500"); // fijo: Windows recuerda su posicion
@@ -68,7 +73,8 @@ namespace MonitorTablet
         public void Add()
         {
             // Se crea una sola vez, apaisado. Quitarlo y crearlo en cada giro hacia que Windows recolocara todas las ventanas.
-            int nw = Math.Max(BW, BH), nh = Math.Min(BW, BH);
+            bool otra = !DeFabrica(Ajustes.De("resolucion"));      // una medida a proposito necesita su propio monitor
+            int nw = otra ? Math.Max(W, H) : Math.Max(BW, BH), nh = otra ? Math.Min(W, H) : Math.Min(BW, BH);
             if (ping != null && cw == nw && ch == nh) return;
             if (ping != null) { Remove(); Thread.Sleep(500); }       // cambio el reparto de la pantalla: hace falta otro monitor
             cw = nw; ch = nh;

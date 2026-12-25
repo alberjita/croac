@@ -143,7 +143,7 @@ En **Video** elige un modo:
 | **Ahorro** | Si la batería de la tablet baja estando enchufada, o si va justa de potencia |
 | **Rápido** | Si quieres rascar los últimos 2 ms |
 
-La **resolución** cambia el tamaño del escritorio: más alta, caben más cosas con letra más pequeña. Las opciones salen de la medida de tu pantalla. Croac no ofrece menos de 660 puntos de ancho, porque los navegadores no se encogen más y las webs saldrían cortadas.
+La **resolución** cambia el tamaño del escritorio: más baja, la letra se ve más grande; más alta, caben más cosas. Algunos navegadores no se encogen lo suficiente (Opera GX pide 660 puntos de ancho) y se salen por la derecha. Por eso una de las opciones es siempre la más baja en la que caben. Los modos no cambian la resolución.
 
 Croac comprime el video con la tarjeta gráfica (NVIDIA, AMD o Intel). Si no hay ninguna compatible, usa el procesador.
 

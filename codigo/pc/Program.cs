@@ -235,13 +235,17 @@ namespace MonitorTablet
         {
             lock (displayGate)
             {
-                display.Add();
+                display.Add(); bool otra = false;
                 for (int i = 0; i < 40; i++)
                 {
                     Screens s = Screens.Find();
                     if (s != null)
                     {
-                        if (s.Width != VirtualDisplay.W || s.Height != VirtualDisplay.H) { Log("modo " + s.Width + "x" + s.Height + " -> " + s.SetMode()); for (int k = 0; k < 40 && ((s = Screens.Find()) == null || s.Width != VirtualDisplay.W || s.Height != VirtualDisplay.H); k++) Thread.Sleep(25); }
+                        if (s.Width != VirtualDisplay.W || s.Height != VirtualDisplay.H) {
+                            int hr = s.SetMode(); Log("modo " + s.Width + "x" + s.Height + " a " + VirtualDisplay.W + "x" + VirtualDisplay.H + ": " + hr);
+                            // Queda vivo un monitor anterior con otras medidas (Croac se reinicio deprisa): se crea de nuevo, una sola vez.
+                            if (hr != 0 && !otra) { otra = true; display.Remove(); Thread.Sleep(700); display.Add(); Thread.Sleep(300); continue; }
+                            for (int k = 0; k < 40 && ((s = Screens.Find()) == null || s.Width != VirtualDisplay.W || s.Height != VirtualDisplay.H); k++) Thread.Sleep(25); }
                         if (s != null) { screen = s; return s; }
                     }
                     if (i == 15) Screens.Extend();
