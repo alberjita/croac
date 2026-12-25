@@ -1,0 +1,13 @@
+# Solo se publica el código, las imágenes y las miniaturas de estilos.
+/*
+!/.gitignore
+!/.gitattributes
+!/README.md
+!/imagenes/
+!/codigo/
+!/programa/
+/programa/*
+!/programa/estilos/
+/codigo/build/
+/codigo/tools/
+*.p12

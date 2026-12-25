@@ -1,0 +1,75 @@
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Croac" Width="960" Height="720" MinWidth="820" MinHeight="520" WindowStartupLocation="CenterScreen"
+        Background="#111512" Foreground="#EEF3EC" FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="14" UseLayoutRounding="True">
+  <Window.Resources>
+    <SolidColorBrush x:Key="Tinta" Color="#EEF3EC"/><SolidColorBrush x:Key="Tenue" Color="#A3B0A2"/>
+    <SolidColorBrush x:Key="Capa" Color="#1B211C"/><SolidColorBrush x:Key="Borde" Color="#2C352D"/>
+    <SolidColorBrush x:Key="Rana" Color="#6FD361"/><SolidColorBrush x:Key="SobreRana" Color="#0C180B"/>
+    <Style x:Key="Foco"><Setter Property="Control.Template"><Setter.Value><ControlTemplate><Border BorderBrush="#EEF3EC" BorderThickness="2" CornerRadius="8" Margin="-3"/></ControlTemplate></Setter.Value></Setter></Style>
+    <Style x:Key="Menu" TargetType="RadioButton">
+      <Setter Property="Foreground" Value="{StaticResource Tenue}"/><Setter Property="FocusVisualStyle" Value="{StaticResource Foco}"/><Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="RadioButton">
+        <Border x:Name="b" CornerRadius="8" Padding="14,10" Margin="0,2" Background="Transparent"><ContentPresenter/></Border>
+        <ControlTemplate.Triggers>
+          <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Background" Value="#1B211C"/></Trigger>
+          <Trigger Property="IsChecked" Value="True"><Setter TargetName="b" Property="Background" Value="#263026"/><Setter Property="Foreground" Value="{StaticResource Tinta}"/><Setter Property="FontWeight" Value="SemiBold"/></Trigger>
+        </ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter>
+    </Style>
+    <Style x:Key="Tramo" TargetType="RadioButton">
+      <Setter Property="Foreground" Value="{StaticResource Tinta}"/><Setter Property="FocusVisualStyle" Value="{StaticResource Foco}"/><Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="RadioButton">
+        <Border x:Name="b" CornerRadius="6" Padding="12,6" MinWidth="44" Background="Transparent"><ContentPresenter HorizontalAlignment="Center"/></Border>
+        <ControlTemplate.Triggers>
+          <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Background" Value="#2C352D"/></Trigger>
+          <Trigger Property="IsChecked" Value="True"><Setter TargetName="b" Property="Background" Value="{StaticResource Rana}"/><Setter Property="Foreground" Value="{StaticResource SobreRana}"/><Setter Property="FontWeight" Value="SemiBold"/></Trigger>
+        </ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter>
+    </Style>
+    <Style x:Key="Ficha" TargetType="RadioButton">
+      <Setter Property="Foreground" Value="{StaticResource Tenue}"/><Setter Property="FocusVisualStyle" Value="{StaticResource Foco}"/><Setter Property="Cursor" Value="Hand"/><Setter Property="Margin" Value="0,0,12,12"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="RadioButton">
+        <Border x:Name="b" CornerRadius="10" BorderThickness="2" BorderBrush="{StaticResource Borde}" Background="#0B0E0B" Padding="4"><ContentPresenter/></Border>
+        <ControlTemplate.Triggers>
+          <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="BorderBrush" Value="#55645A"/></Trigger>
+          <Trigger Property="IsChecked" Value="True"><Setter TargetName="b" Property="BorderBrush" Value="{StaticResource Rana}"/><Setter Property="Foreground" Value="{StaticResource Tinta}"/></Trigger>
+        </ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter>
+    </Style>
+    <Style x:Key="Llave" TargetType="CheckBox">
+      <Setter Property="FocusVisualStyle" Value="{StaticResource Foco}"/><Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="CheckBox">
+        <Border x:Name="b" Width="46" Height="26" CornerRadius="13" Background="#3A453B"><Ellipse x:Name="e" Width="18" Height="18" Fill="#EEF3EC" HorizontalAlignment="Left" Margin="4,0"/></Border>
+        <ControlTemplate.Triggers>
+          <Trigger Property="IsChecked" Value="True"><Setter TargetName="b" Property="Background" Value="{StaticResource Rana}"/><Setter TargetName="e" Property="HorizontalAlignment" Value="Right"/><Setter TargetName="e" Property="Fill" Value="{StaticResource SobreRana}"/></Trigger>
+        </ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter>
+    </Style>
+    <Style x:Key="Boton" TargetType="Button">
+      <Setter Property="Foreground" Value="{StaticResource Tinta}"/><Setter Property="FocusVisualStyle" Value="{StaticResource Foco}"/><Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
+        <Border x:Name="b" CornerRadius="8" Padding="16,8" Background="#2C352D"><ContentPresenter HorizontalAlignment="Center"/></Border>
+        <ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Background" Value="#3A453B"/></Trigger>
+          <Trigger Property="IsPressed" Value="True"><Setter TargetName="b" Property="Background" Value="#222A23"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter>
+    </Style>
+    <Style x:Key="Tirador" TargetType="Thumb"><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Thumb"><Ellipse Width="20" Height="20" Fill="#EEF3EC"/></ControlTemplate></Setter.Value></Setter></Style>
+    <Style x:Key="Lado" TargetType="RepeatButton"><Setter Property="Focusable" Value="False"/><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="RepeatButton"><Border Background="Transparent" Height="24"><Border Height="6" CornerRadius="3" Background="{TemplateBinding Background}"/></Border></ControlTemplate></Setter.Value></Setter></Style>
+    <Style TargetType="Slider">
+      <Setter Property="FocusVisualStyle" Value="{StaticResource Foco}"/><Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Slider"><Track x:Name="PART_Track" Height="24">
+        <Track.DecreaseRepeatButton><RepeatButton Style="{StaticResource Lado}" Background="{StaticResource Rana}" Command="Slider.DecreaseLarge"/></Track.DecreaseRepeatButton>
+        <Track.IncreaseRepeatButton><RepeatButton Style="{StaticResource Lado}" Background="#3A453B" Command="Slider.IncreaseLarge"/></Track.IncreaseRepeatButton>
+        <Track.Thumb><Thumb Style="{StaticResource Tirador}"/></Track.Thumb></Track></ControlTemplate></Setter.Value></Setter>
+    </Style>
+    <Style TargetType="ScrollBar"><Setter Property="Width" Value="10"/><Setter Property="Background" Value="Transparent"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ScrollBar"><Track x:Name="PART_Track" IsDirectionReversed="True"><Track.Thumb><Thumb><Thumb.Template><ControlTemplate TargetType="Thumb"><Border CornerRadius="4" Background="#3A453B" Margin="1"/></ControlTemplate></Thumb.Template></Thumb></Track.Thumb></Track></ControlTemplate></Setter.Value></Setter></Style>
+  </Window.Resources>
+  <Grid>
+    <Grid.ColumnDefinitions><ColumnDefinition Width="214"/><ColumnDefinition/></Grid.ColumnDefinitions>
+    <DockPanel Margin="18,24,14,18" LastChildFill="False">
+      <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="6,0,0,22"><Image x:Name="Logo" Width="48" Height="48" RenderOptions.BitmapScalingMode="HighQuality"/><TextBlock Text="Croac" FontSize="24" FontWeight="SemiBold" VerticalAlignment="Center" Margin="12,0,0,2"/></StackPanel>
+      <StackPanel x:Name="Menu" DockPanel.Dock="Top"/>
+      <StackPanel DockPanel.Dock="Bottom" Margin="8,0,0,0">
+        <StackPanel Orientation="Horizontal"><Ellipse x:Name="Punto" Width="9" Height="9" Fill="#6FD361" Margin="0,2,8,0"/><TextBlock x:Name="Linea" FontWeight="SemiBold"/></StackPanel>
+        <TextBlock x:Name="Detalle" Foreground="{StaticResource Tenue}" FontSize="12.5" Margin="17,4,0,0" LineHeight="18" TextWrapping="Wrap"/>
+      </StackPanel>
+    </DockPanel>
+    <ScrollViewer Grid.Column="1" x:Name="Hoja" VerticalScrollBarVisibility="Auto" Focusable="False"/>
+  </Grid>
+</Window>
