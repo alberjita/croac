@@ -25,7 +25,9 @@ namespace MonitorTablet
             { "nitidez", 0 },      // mas puntos con la misma letra: sube a la vez la resolucion y la escala de Windows
             { "escala", 0 },       // la que puso Croac en el monitor de la tablet, para poder quitarla
             { "tactil", 1 },
-            { "dormir", 1 },       // al apagar la PC, la tablet vuelve a su menu y se duerme
+            { "dormir", 1 },       // al apagar la PC, la tablet vuelve a su menu y se suspende
+            { "apagar", 0 },       // si la PC se apaga en este horario, la tablet se apaga del todo; en minutos desde medianoche
+            { "apagardesde", 19 * 60 }, { "apagarhasta", 6 * 60 },
             { "inactividad", 60 }, // segundos hasta que se apaga su pantalla
             { "sonido", 1 },       // mandar el sonido a los audifonos de la tablet
             { "modo", 1 },         // 0 mejor sonido, 1 rapido, 2 canal de llamadas
@@ -56,6 +58,12 @@ namespace MonitorTablet
             leido = File.GetLastWriteTimeUtc(file);
         }
         public static int De(string k) { lock (v) return v[k]; }
+        /// Si a esa hora la tablet debe apagarse del todo. El horario puede pasar de medianoche; con las dos horas iguales, vale siempre.
+        public static bool EnHorario(DateTime t)
+        {
+            int m = t.Hour * 60 + t.Minute, a = De("apagardesde"), b = De("apagarhasta");
+            return a < b ? m >= a && m < b : m >= a || m < b;
+        }
         public static bool Si(string k) { return De(k) != 0; }
         public static void Pon(string k, int n) { if (Poner(k, n)) { Action<string> c = Cambio; if (c != null) c(k); } }
         /// Guarda sin avisar. Falso si ya estaba asi.

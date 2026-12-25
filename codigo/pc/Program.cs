@@ -73,7 +73,8 @@ namespace MonitorTablet
                 };
 
                 SetProcessShutdownParameters(0x3FF, 0);   // de los primeros en enterarse, antes de que se cierre adb
-                Microsoft.Win32.SystemEvents.SessionEnding += delegate { Ending(); };
+                Microsoft.Win32.SystemEvents.SessionEnding += delegate(object o, Microsoft.Win32.SessionEndingEventArgs e) { Ending(e.Reason == Microsoft.Win32.SessionEndReasons.Logoff); };
+                Microsoft.Win32.SystemEvents.PowerModeChanged += delegate(object o, Microsoft.Win32.PowerModeChangedEventArgs e) { if (e.Mode == Microsoft.Win32.PowerModes.Suspend && Ajustes.Si("dormir")) Dormir(false, "La PC se suspende"); };
 
                 using (NotifyIcon tray = new NotifyIcon())
                 {
@@ -105,14 +106,56 @@ namespace MonitorTablet
         [DllImport("kernel32.dll")] static extern bool SetProcessShutdownParameters(uint level, uint flags);
         static DateTime ending = DateTime.MinValue;
         /// Windows se apaga, se reinicia o cierra la sesion: avisa a la tablet mientras el cable todavia responde.
-        static void Ending()
+        static void Ending(bool logoff)
         {
             Sonido.Devolver();
-            if (!Ajustes.Si("dormir")) return;
+            bool off = !logoff && Ajustes.Si("apagar") && Ajustes.EnHorario(DateTime.Now) && !Reinicio();
+            if (off || Ajustes.Si("dormir")) Dormir(off, "Windows se cierra");
+        }
+        /// Suspende la tablet, como una pulsacion de su boton de encendido, o la apaga del todo.
+        static void Dormir(bool off, string why)
+        {
             ending = DateTime.UtcNow;       // durante un rato no se vuelve a despertar la tablet
-            Log("Windows se cierra: la tablet vuelve a su menu");
-            Order("dormir", 1);
+            Log(why + ": la tablet se " + (off ? "apaga" : "suspende"));
+            Order("dormir", 1);             // la app suelta los audifonos y vuelve al menu de la tablet
+            // La orden queda en marcha dentro de la tablet, aunque el cable deje de responder enseguida. Sin la espera final, a veces se corta antes de arrancar.
+            try { Directo("setsid nohup sh -c 'sleep 0.5; " + (off ? "svc power shutdown; sleep 15; reboot -p" : "input keyevent 223") + "' >/dev/null 2>&1 </dev/null & sleep 0.2"); }
+            catch (Exception e) { Log("aviso a la tablet: " + e.Message); }
             Thread.Sleep(400);              // da tiempo a que el aviso salga por USB
+        }
+        /// Una orden al servicio adb sin abrir adb.exe: con Windows cerrandose ya no se pueden abrir programas.
+        static void Directo(string cmd)
+        {
+            if (Serial == "") return;
+            using (TcpClient c = new TcpClient())
+            {
+                if (!c.ConnectAsync(IPAddress.Loopback, 5037).Wait(1000)) throw new IOException("adb no responde");
+                c.ReceiveTimeout = c.SendTimeout = 1500; NetworkStream n = c.GetStream(); byte[] r = new byte[4];
+                foreach (string s in new[] { "host:transport:" + Serial, "exec:" + cmd })
+                {
+                    byte[] b = Encoding.UTF8.GetBytes(s), h = Encoding.ASCII.GetBytes(b.Length.ToString("x4")); n.Write(h, 0, 4); n.Write(b, 0, b.Length);
+                    Flv.Full(n, r, 4); if (Encoding.ASCII.GetString(r) != "OKAY") throw new IOException("adb rechazo la orden");
+                }
+                while (n.Read(r, 0, 4) > 0) { }     // hasta que la tablet la haya puesto en marcha
+            }
+        }
+        /// Windows anota si es apagado o reinicio (suceso 1074) justo antes de avisar a los programas. 1075: alguien lo cancelo.
+        static bool Reinicio()
+        {
+            try
+            {
+                System.Diagnostics.Eventing.Reader.EventLogQuery q = new System.Diagnostics.Eventing.Reader.EventLogQuery("System", System.Diagnostics.Eventing.Reader.PathType.LogName, "*[System[(EventID=1074 or EventID=1075) and TimeCreated[timediff(@SystemTime) <= 3600000]]]");
+                q.ReverseDirection = true;
+                using (System.Diagnostics.Eventing.Reader.EventLogReader l = new System.Diagnostics.Eventing.Reader.EventLogReader(q))
+                using (System.Diagnostics.Eventing.Reader.EventRecord e = l.ReadEvent())
+                {
+                    if (e == null || e.Id != 1074 || e.Properties.Count < 5) return false;
+                    string t = ("" + e.Properties[4].Value).ToLowerInvariant();      // en el idioma de Windows
+                    foreach (string p in new[] { "rein", "restart", "reboot", "neu", "red\u00e9m", "riavv" }) if (t.Contains(p)) return true;
+                }
+            }
+            catch (Exception e) { Log("tipo de apagado: " + e.Message); }
+            return false;
         }
         static volatile Process encoder;
         /// Manda a la tablet el reparto de la pantalla; si no cambia, ella lo ignora.

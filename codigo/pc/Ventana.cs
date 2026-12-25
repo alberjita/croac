@@ -224,8 +224,11 @@ namespace MonitorTablet
             System.Windows.Automation.AutomationProperties.SetName(v, "Brillo"); b.Children.Add(v); b.Children.Add(n);
             Fila(p, "Brillo", "Brillo de la pantalla de la tablet.", b);
             Fila(p, "Apagar la imagen al bloquear la PC", "Vuelve al desbloquear, sin mover tus ventanas.", Llave("oscurecer"));
-            Fila(p, "Dormir la tablet al apagar la PC", "Vuelve a su men\u00fa de inicio y despierta sola con la PC.", Llave("dormir"));
-            Fila(p, "Apagar su pantalla tras", "Tiempo sin tocarla, una vez en el men\u00fa de inicio.", Tramos("inactividad", new[] { 15, 30, 60, 120, 300 }, null, "15 s", "30 s", "1 min", "2 min", "5 min"));
+            Fila(p, "Suspender la tablet con la PC", "Al apagar, reiniciar o suspender la PC. Es como pulsar una vez su bot\u00f3n de encendido; despierta sola con la PC.", Llave("dormir"));
+            Fila(p, "Apagar la tablet del todo", "Solo al apagar la PC dentro del horario de abajo. Despu\u00e9s hay que encenderla con su bot\u00f3n.", Llave("apagar"));
+            Fila(p, "Apagarla desde las", "A partir de esta hora se apaga en vez de suspenderse.", Hora("apagardesde", "Apagarla desde las"));
+            Fila(p, "Hasta las", "Desde esta hora vuelve a solo suspenderse.", Hora("apagarhasta", "Hasta las"));
+            Fila(p, "Apagar su pantalla tras", "Tiempo sin tocarla, si la usas sin la PC.", Tramos("inactividad", new[] { 15, 30, 60, 120, 300 }, null, "15 s", "30 s", "1 min", "2 min", "5 min"));
             Fila(p, "Pantalla t\u00e1ctil", "Controla Windows tocando la tablet.", Llave("tactil"));
         }
 
@@ -358,6 +361,16 @@ namespace MonitorTablet
                 r.IsChecked = Ajustes.De(k) == n; r.Checked += delegate { if (!cargando) Ajustes.Pon(k, n); }; s.Children.Add(r); sync.Add(delegate { r.IsChecked = Ajustes.De(k) == n; });
             }
             b.Child = s; return b;
+        }
+        /// Una hora del dia, de media en media, guardada en minutos.
+        StackPanel Hora(string k, string nombre)
+        {
+            StackPanel b = new StackPanel(); b.Orientation = Orientation.Horizontal; TextBlock n = new TextBlock(); n.Width = 92; n.TextAlignment = TextAlignment.Center; n.VerticalAlignment = VerticalAlignment.Center;
+            Action ver = delegate { n.Text = DateTime.Today.AddMinutes(Ajustes.De(k)).ToString(Ajustes.Si("hora24") ? "HH:mm" : "h:mm tt", System.Globalization.CultureInfo.InvariantCulture); b.IsEnabled = Ajustes.Si("apagar"); b.Opacity = b.IsEnabled ? 1 : 0.5; };
+            Action<int> mover = delegate(int d) { Ajustes.Pon(k, (Ajustes.De(k) + d + 1440) % 1440); ver(); };
+            Button menos = Boton("\u2212", delegate { mover(-30); }), mas = Boton("+", delegate { mover(30); }); ver(); sync.Add(ver);
+            System.Windows.Automation.AutomationProperties.SetName(menos, nombre + ": media hora antes"); System.Windows.Automation.AutomationProperties.SetName(mas, nombre + ": media hora despu\u00e9s");
+            b.Children.Add(menos); b.Children.Add(n); b.Children.Add(mas); return b;
         }
         CheckBox Llave(string k) { return Llave(delegate { return Ajustes.Si(k); }, delegate(bool v) { Ajustes.Pon(k, v ? 1 : 0); }); }
         CheckBox Llave(Func<bool> lee, Action<bool> pon)

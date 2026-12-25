@@ -1,9 +1,11 @@
-﻿# Simula que Windows se apaga (solo para Croac) y comprueba que la tablet vuelva a su menu y se duerma.
+﻿# Simula que Windows se apaga (solo para Croac) y mide cuanto tarda la tablet en suspenderse.
+# Dentro del horario de apagado la tablet se apagaria de verdad: solo sigue si se pide con -Apagar.
+param([switch]$Apagar)
 Add-Type 'using System;using System.Text;using System.Runtime.InteropServices;public class Q{delegate bool P(IntPtr h,IntPtr l);[DllImport("user32.dll")]static extern bool EnumWindows(P p,IntPtr l);[DllImport("user32.dll",CharSet=CharSet.Unicode)]static extern int GetClassName(IntPtr h,StringBuilder s,int n);[DllImport("user32.dll")]static extern uint GetWindowThreadProcessId(IntPtr h,out uint p);[DllImport("user32.dll")]static extern IntPtr SendMessageTimeout(IntPtr h,uint m,IntPtr w,IntPtr l,uint f,uint t,out IntPtr r);public static string Fin(uint pid){string o="no encontrada";EnumWindows(delegate(IntPtr h,IntPtr l){uint p;GetWindowThreadProcessId(h,out p);StringBuilder s=new StringBuilder(200);GetClassName(h,s,200);if(p==pid&&s.ToString().Contains("BroadcastEventWindow")){IntPtr r;SendMessageTimeout(h,0x11,IntPtr.Zero,IntPtr.Zero,2,5000,out r);o="aviso enviado, respuesta "+r;}return true;},IntPtr.Zero);return o;}}'
-$d = (Resolve-Path "$PSScriptRoot\..\..\programa").Path; $adb = "$d\adb.exe"; $id = (Get-Process Croac).Id
-$estado = 'dumpsys window | grep -m1 mCurrentFocus | grep -oE "[a-z0-9.]+/[A-Za-z0-9.]+"; dumpsys power | grep -m1 -oE "mWakefulness=[A-Za-z]+"'
+$d = (Resolve-Path "$PSScriptRoot\..\..\programa").Path; $adb = "$d\adb.exe"; $s = (Get-Content "$d\tablet.txt").Trim(); $id = (Get-Process Croac).Id
+$c = @{}; Get-Content "$d\config.ini" | ForEach-Object { $q = $_ -split '='; $c[$q[0]] = [int]$q[1] }; $m = [int](Get-Date).TimeOfDay.TotalMinutes; $a = $c.apagardesde; $b = $c.apagarhasta
+if ($c.apagar -and $(if ($a -lt $b) { $m -ge $a -and $m -lt $b } else { $m -ge $a -or $m -lt $b }) -and -not $Apagar) { 'Estas en el horario de apagado: usa -Apagar si de verdad quieres apagar la tablet.'; return }
 $t0 = Get-Date; [Q]::Fin([uint32]$id); "aviso: $([int]((Get-Date) - $t0).TotalMilliseconds) ms"
-Start-Sleep 1; Stop-Process -Id $id -Confirm:$false      # como en un apagado real
-Start-Sleep 2; "a los 3 s: " + ((& $adb -s (Get-Content "$d\tablet.txt") shell $estado) -join '  ')
-for ($i = 0; $i -lt 40; $i++) { Start-Sleep 2; if ((& $adb -s (Get-Content "$d\tablet.txt") shell 'dumpsys power | grep -m1 -oE "mWakefulness=[A-Za-z]+"') -notmatch 'Awake') { break } }
-"pantalla apagada a los $([int]((Get-Date) - $t0).TotalSeconds) s: " + ((& $adb -s (Get-Content "$d\tablet.txt") shell $estado) -join '  ')
+Stop-Process -Id $id -Confirm:$false      # como en un apagado real
+for ($i = 0; $i -lt 30; $i++) { $e = (& $adb -s $s shell 'dumpsys power 2>/dev/null | grep -oE "mWakefulness=[A-Za-z]+"') -join ''; if ($e -notmatch 'Awake') { break }; Start-Sleep -Milliseconds 300 }
+"a los $([Math]::Round(((Get-Date) - $t0).TotalSeconds, 1)) s: $(if ($e) { $e } else { 'la tablet ya no responde' })  $((& $adb -s $s shell 'dumpsys window 2>/dev/null | grep -m1 mCurrentFocus | grep -oE "[a-z0-9.]+/[A-Za-z0-9.]+"') -join ' ')"

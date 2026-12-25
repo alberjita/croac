@@ -164,6 +164,13 @@ powershell -ExecutionPolicy Bypass -File codigo\instalar-sensores.ps1 -User "$en
 
 Instala el controlador PawnIO y un lector aparte, para que Croac no necesite permisos de administrador.
 
+### 9. Al apagar la PC
+
+En **Pantalla** decides qué hace la tablet cuando la PC se va:
+
+- **Suspender la tablet con la PC** (activado): al apagar, reiniciar o suspender la PC, la tablet apaga su pantalla, como si pulsaras una vez su botón. Despierta sola cuando vuelve la PC.
+- **Apagar la tablet del todo** (desactivado): si la PC se apaga dentro del horario que elijas, de 19:00 a 6:00 si no lo cambias, la tablet también se apaga. Un reinicio solo la suspende. Croac no puede encenderla: hay que usar su botón.
+
 ### Si algo falla
 
 | Qué pasa | Qué hacer |
