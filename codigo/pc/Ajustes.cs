@@ -12,6 +12,7 @@ namespace MonitorTablet
         {
             { "datos", 1 },        // segundos entre actualizaciones del panel
             { "internet", 5 },     // segundos entre comprobaciones de internet
+            { "panel", 1 },        // reservar sitio en la tablet para los datos de la PC
             { "pulso", 1 },        // electrocardiograma animado
             { "hora24", 1 }, { "musica", 1 }, { "programa", 1 },
             { "brillo", 0 },       // 0 = el que tenga la tablet; si no, porcentaje
@@ -19,6 +20,7 @@ namespace MonitorTablet
             { "calidad", 16 },     // megabits por segundo
             { "cuadros", 60 },     // maximo de cuadros por segundo; la tablet no muestra mas de 60
             { "resolucion", 100 }, // tamano del monitor, en porcentaje de lo que ocupa en la tablet
+            { "procesador", 0 },   // 1: comprimir con el procesador aunque haya tarjeta grafica
             { "tactil", 1 },
             { "dormir", 1 },       // al apagar la PC, la tablet vuelve a su menu y se duerme
             { "inactividad", 60 }, // segundos hasta que se apaga su pantalla
@@ -68,6 +70,8 @@ namespace MonitorTablet
     /// Lo que se sabe de la tablet en este momento; lo muestra la ventana.
     static class Estado
     {
+        /// Primera conexion: lo que hay enchufado por USB y que hacer. Nueva: numero de serie de un equipo sin la app.
+        public static volatile string Aviso = "", Nueva = "", NuevaNombre = "", Modelo = ""; public static volatile bool Instalando;
         public static volatile string Audifonos = "", Bluetooth = "0\t0\t0\t"; public static volatile int Retraso, Cortes;
         public static volatile bool Conectada;
         public static volatile int Cuadros, Decodificador, Cable, Estilo, Posicion, Brillo = 50, Caudal, Corriente = -32768, Bateria;   // tiempos en decimas de ms

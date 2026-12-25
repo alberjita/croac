@@ -15,6 +15,12 @@ import android.view.SurfaceView;
  * el cambio de posicion va directo a la siguiente composicion de la pantalla.
  */
 class CursorLayer {
+    /** Antes de Android 10 no hay capas propias: el cursor es una vista normal encima del video. */
+    private static final boolean OLD = android.os.Build.VERSION.SDK_INT < 29;
+    private android.widget.ImageView view;
+    private int left, top;
+    android.view.View fallback(android.content.Context c) { view = new android.widget.ImageView(c); view.setLayoutParams(new android.widget.FrameLayout.LayoutParams(-2, -2)); view.setVisibility(android.view.View.GONE); return view; }
+    void origin(Rect windows) { left = windows.left; top = windows.top; }
     private static final int SIZE = 128;
     private final Rect src = new Rect(0, 0, SIZE, SIZE), dst = new Rect();
     private SurfaceControl layer;
@@ -26,6 +32,7 @@ class CursorLayer {
     /** Se llama cuando el video tiene superficie nueva (al abrir y al girar). */
     synchronized void attach(SurfaceView video) {
         detach();
+        if (OLD) return;
         layer = new SurfaceControl.Builder().setParent(video.getSurfaceControl()).setName("cursor")
                 .setBufferSize(SIZE, SIZE).setFormat(PixelFormat.TRANSLUCENT).build();
         surface = new Surface(layer);
@@ -63,6 +70,7 @@ class CursorLayer {
     synchronized void hide() { shown = false; place(); }
 
     private void draw() {
+        if (OLD && shape != null) { final Bitmap b = shape; view.post(new Runnable() { public void run() { view.setImageBitmap(b); } }); }
         if (layer == null || shape == null) return;
         Canvas c = surface.lockCanvas(null);
         c.drawColor(0, PorterDuff.Mode.CLEAR);
@@ -71,6 +79,11 @@ class CursorLayer {
     }
 
     private void place() {
+        if (OLD) {
+            final int px = left + x - hx, py = top + y - hy; final boolean on = shown && shape != null;
+            view.post(new Runnable() { public void run() { view.setTranslationX(px); view.setTranslationY(py); view.setVisibility(on ? android.view.View.VISIBLE : android.view.View.GONE); } });
+            return;
+        }
         if (layer == null) return;
         dst.set(x - hx, y - hy, x - hx + SIZE, y - hy + SIZE);
         SurfaceControl.Transaction t = new SurfaceControl.Transaction();

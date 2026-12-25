@@ -117,16 +117,38 @@ namespace MonitorTablet
     {
         static int serial;
         [DllImport("msvcrt.dll", CallingConvention = CallingConvention.Cdecl)] static extern int memcmp(byte[] a, byte[] b, IntPtr n);
+        static string elegido;
+        /// NVIDIA, AMD o Intel, por ese orden; si ninguna sirve, el procesador. Se prueba una vez comprimiendo tres cuadros vacios.
+        static string Codificador(string ffmpeg, Action<string> log)
+        {
+            if (Ajustes.Si("procesador")) return "libx264";
+            if (elegido != null) return elegido;
+            foreach (string c in new[] { "h264_nvenc", "h264_amf", "h264_qsv" })
+            {
+                ProcessStartInfo i = new ProcessStartInfo(ffmpeg, "-hide_banner -loglevel quiet -f lavfi -i color=size=640x480:rate=30 -frames:v 3 -c:v " + c + " -f null -");
+                i.UseShellExecute = false; i.CreateNoWindow = true;
+                using (Process p = Process.Start(i)) { if (!p.WaitForExit(6000)) { p.Kill(); continue; } if (p.ExitCode == 0) { log("codificador: " + c); return elegido = c; } }
+            }
+            log("codificador: libx264, con el procesador"); return elegido = "libx264";
+        }
+        static string Opciones(string c)
+        {
+            if (c == "h264_nvenc") return "-c:v h264_nvenc -preset p1 -tune ull -zerolatency 1 -delay 0 -rc cbr";
+            if (c == "h264_amf") return "-pix_fmt nv12 -c:v h264_amf -usage ultralowlatency -quality speed -rc cbr";
+            if (c == "h264_qsv") return "-pix_fmt nv12 -c:v h264_qsv -preset veryfast -async_depth 1 -low_power 0";
+            return "-pix_fmt yuv420p -c:v libx264 -preset ultrafast -tune zerolatency";
+        }
         /// Transmite el monitor s hacia net hasta que alguno de los dos se cierre.
         public static void Run(Screens s, int adapter, int output, string ffmpeg, Stream net, Action<int> sent, Action<string> log, Action<Process> started, bool acks)
         {
+            string cod = Codificador(ffmpeg, log); Sps.Tocar = cod == "h264_nvenc";
             string name = "MonitorTablet" + Process.GetCurrentProcess().Id + "_" + Interlocked.Increment(ref serial);
             using (NamedPipeServerStream pipe = new NamedPipeServerStream(name, PipeDirection.Out, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous, 0, s.Width * s.Height * 8))
             using (Capture cap = new Capture(adapter, output, s.Width, s.Height))
             {
                 ProcessStartInfo i = new ProcessStartInfo(ffmpeg, "-hide_banner -loglevel error -fflags nobuffer -probesize 32 -analyzeduration 0 -f rawvideo -pixel_format bgr0 -video_size "
-                    + s.Width + "x" + s.Height + " -framerate " + VirtualDisplay.HZ + " -i \\\\.\\pipe\\" + name + " -fps_mode passthrough -c:v h264_nvenc -preset p1 -tune ull -zerolatency 1 -delay 0"
-                    + " -rc cbr -b:v " + Ajustes.De("calidad") + "M -bufsize " + Ajustes.De("calidad") * 25 + "k -g 600 -bf 0 -profile:v high -f flv -flvflags no_duration_filesize -flush_packets 1 pipe:1");
+                    + s.Width + "x" + s.Height + " -framerate " + VirtualDisplay.HZ + " -i \\\\.\\pipe\\" + name + " -fps_mode passthrough " + Opciones(cod)
+                    + " -b:v " + Ajustes.De("calidad") + "M -bufsize " + Ajustes.De("calidad") * 25 + "k -g 600 -bf 0 -profile:v high -f flv -flvflags no_duration_filesize -flush_packets 1 pipe:1");
                 i.UseShellExecute = false; i.CreateNoWindow = true; i.RedirectStandardOutput = true; i.RedirectStandardError = true;
                 using (Process p = Process.Start(i))
                 {
@@ -194,9 +216,10 @@ namespace MonitorTablet
     /// Anade al SPS la indicacion de que ningun cuadro se reordena: el decodificador los muestra sin esperar.
     static class Sps
     {
+        public static bool Tocar = true;      // solo hace falta, y solo es seguro, con el SPS de NVENC
         public static byte[] NoReorder(byte[] nal)
         {
-            if (nal.Length < 5 || (nal[0] & 31) != 7) return nal;
+            if (!Tocar || nal.Length < 5 || (nal[0] & 31) != 7) return nal;
             System.Collections.Generic.List<bool> b = new System.Collections.Generic.List<bool>();
             int z = 0;
             foreach (byte x in nal) { if (z >= 2 && x == 3) { z = 0; continue; } z = x == 0 ? z + 1 : 0; for (int k = 7; k >= 0; k--) b.Add((x >> k & 1) != 0); }

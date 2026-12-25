@@ -49,7 +49,7 @@ namespace MonitorTablet
                         if (d != null) send(d);
                         shape = i.h;
                     }
-                    now = "C" + (i.X - s.X) * (VirtualDisplay.Side ? VirtualDisplay.BH : VirtualDisplay.BW) / s.Width + " " + (i.Y - s.Y) * (VirtualDisplay.Side ? VirtualDisplay.BW : VirtualDisplay.BH) / s.Height;   // en pixeles de la tablet
+                    now = "C" + (i.X - s.X) * VirtualDisplay.BW / s.Width + " " + (i.Y - s.Y) * VirtualDisplay.BH / s.Height;   // en pixeles de la tablet
                 }
                 if (now != last) { if (send(now)) last = now; }
                 Thread.Sleep(now == "C-" ? 8 : 3);

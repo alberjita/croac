@@ -29,6 +29,7 @@ namespace MonitorTablet
         readonly List<Action> sync = new List<Action>();   // ponen al dia los controles que tambien cambian desde la tablet
         readonly DispatcherTimer reloj = new DispatcherTimer();
         bool cargando;
+        Action rehacer;      // vuelve a llenar la pagina abierta
 
         public static void Abrir()
         {
@@ -46,10 +47,10 @@ namespace MonitorTablet
             System.Windows.Forms.Integration.ElementHost.EnableModelessKeyboardInterop(w);
             w.SourceInitialized += delegate { int si = 1; DwmSetWindowAttribute(new WindowInteropHelper(w).Handle, 20, ref si, 4); };
             hoja = (ScrollViewer)w.FindName("Hoja"); menu = (StackPanel)w.FindName("Menu");
-            Entrada("Panel de datos", Panel); Entrada("Estilos", Estilos); Entrada("Pantalla", Pantalla); Entrada("Video", VideoPagina); Entrada("Aud\u00edfonos", Audifonos); Entrada("General", General);
-            ((RadioButton)menu.Children[0]).IsChecked = true;
+            Entrada("Mi tablet", MiTablet); Entrada("Panel de datos", Panel); Entrada("Estilos", Estilos); Entrada("Pantalla", Pantalla); Entrada("Video", VideoPagina); Entrada("Aud\u00edfonos", Audifonos); Entrada("General", General);
+            ((RadioButton)menu.Children[Estado.Conectada ? 1 : 0]).IsChecked = true;
             reloj.Interval = TimeSpan.FromMilliseconds(500); reloj.Tick += delegate { AlDia(); }; reloj.Start(); AlDia();
-            w.Closed += delegate { reloj.Stop(); abierta = null; };
+            w.Closed += delegate { reloj.Stop(); abierta = null; Program.Order("cuadricula", 0); };
         }
 
         static BitmapImage Imagen(Stream s)
@@ -66,7 +67,7 @@ namespace MonitorTablet
             ((TextBlock)w.FindName("Linea")).Text = on ? "Tablet conectada" : "Tablet desconectada";
             ((TextBlock)w.FindName("Detalle")).Text = on
                 ? Estado.Cuadros + " cuadros por segundo\nCable " + (Estado.Cable == 0 ? "midiendo" : (Estado.Cable / 10.0).ToString("0.0") + " ms") + "\nDecodificador " + (Estado.Decodificador / 10.0).ToString("0.0") + " ms"
-                : "Revisa el cable USB y que la tablet est\u00e9 encendida.";
+                : Estado.Nueva != "" ? "Encontr\u00e9 " + Estado.NuevaNombre + ". Prep\u00e1rala en Mi tablet." : Estado.Aviso != "" ? Estado.Aviso : "Revisa el cable USB y que la tablet est\u00e9 encendida.";
             cargando = true;
             foreach (Action a in sync) a();
             cargando = false;
@@ -76,16 +77,81 @@ namespace MonitorTablet
         void Entrada(string n, Action<StackPanel> llenar)
         {
             RadioButton r = new RadioButton(); r.Content = n; r.GroupName = "menu"; r.Style = E("Menu");
-            r.Checked += delegate
+            Action poner = delegate
             {
-                sync.Clear();
+                sync.Clear(); Program.Order("cuadricula", 0);
                 StackPanel p = new StackPanel(); p.Margin = new Thickness(26, 30, 34, 26); p.MaxWidth = 700; p.HorizontalAlignment = HorizontalAlignment.Stretch;
                 TextBlock t = new TextBlock(); t.Text = n; t.FontSize = 26; t.FontWeight = FontWeights.SemiBold; t.Margin = new Thickness(0, 0, 0, 14); p.Children.Add(t);
                 cargando = true; llenar(p); cargando = false;
                 hoja.Content = p; hoja.ScrollToTop(); AlDia();
             };
+            r.Checked += delegate { rehacer = poner; poner(); };
             menu.Children.Add(r);
         }
+
+        // ---- preparar la pantalla: instalar la app, marcar lo roto y repartir el resto
+        void MiTablet(StackPanel p)
+        {
+            TextBlock e = new TextBlock(); e.FontSize = 15; e.TextWrapping = TextWrapping.Wrap; e.Margin = new Thickness(0, 0, 0, 14); p.Children.Add(e);
+            Button poner = Boton("Instalar en la tablet", Program.Instalar); poner.HorizontalAlignment = HorizontalAlignment.Left; poner.Margin = new Thickness(0, 0, 0, 16); p.Children.Add(poner);
+            StackPanel cuerpo = new StackPanel(); p.Children.Add(cuerpo); int w0 = Zonas.Ancho, h0 = Zonas.Alto;
+            sync.Add(delegate
+            {
+                if (Zonas.Ancho != w0 || Zonas.Alto != h0) { w0 = Zonas.Ancho; h0 = Zonas.Alto; w.Dispatcher.BeginInvoke(rehacer); return; }      // conectaron otra pantalla
+                bool nueva = Estado.Nueva != "";
+                e.Text = Estado.Conectada ? Estado.Modelo + ", pantalla de " + Zonas.Ancho + " \u00d7 " + Zonas.Alto + "." : Estado.Instalando ? "Instalando la app\u2026" : nueva ? "Encontr\u00e9 " + Estado.NuevaNombre + ", pero todav\u00eda no tiene la app de Croac." : Estado.Aviso != "" ? Estado.Aviso : "Buscando la tablet\u2026";
+                poner.Visibility = nueva && !Estado.Conectada ? Visibility.Visible : Visibility.Collapsed; poner.IsEnabled = !Estado.Instalando; poner.Opacity = Estado.Instalando ? 0.5 : 1;
+                cuerpo.IsEnabled = Estado.Conectada; cuerpo.Opacity = Estado.Conectada ? 1 : 0.4;
+            });
+
+            Titulo(cuerpo, "\u00bfQu\u00e9 parte est\u00e1 rota?", "Muestra los n\u00fameros en la tablet y marca aqu\u00ed los que no se vean bien. Croac reparte el resto.");
+            bool[] roto = Zonas.Rotos(); int cols = Zonas.Columnas, filas = Zonas.Filas; bool ver = false, pinta = false;
+            double lado = Math.Min(300.0 / Zonas.Ancho, 390.0 / Zonas.Alto) ; double cw = Zonas.Ancho * lado / cols, ch = Zonas.Alto * lado / filas;
+            Grid dos = new Grid(); dos.Margin = new Thickness(0, 6, 0, 18); dos.ColumnDefinitions.Add(new ColumnDefinition()); dos.ColumnDefinitions[0].Width = GridLength.Auto; dos.ColumnDefinitions.Add(new ColumnDefinition()); cuerpo.Children.Add(dos);
+            Border marco = new Border(); marco.Background = B("Borde"); marco.CornerRadius = new CornerRadius(12); marco.Padding = new Thickness(8); marco.VerticalAlignment = VerticalAlignment.Top; Canvas lienzo = new Canvas(); lienzo.Width = cols * cw; lienzo.Height = filas * ch; marco.Child = lienzo; dos.Children.Add(marco);
+            StackPanel der = new StackPanel(); der.Margin = new Thickness(22, 0, 0, 0); Grid.SetColumn(der, 1); dos.Children.Add(der);
+            TextBlock res = new TextBlock(); res.TextWrapping = TextWrapping.Wrap; res.LineHeight = 21; res.Margin = new Thickness(0, 0, 0, 14);
+            System.Windows.Controls.Primitives.ToggleButton[] q = new System.Windows.Controls.Primitives.ToggleButton[cols * filas];
+            Button aplicar = null;
+            Action pintar = delegate
+            {
+                Zona a, d; bool ok = Zonas.Calcular(roto, Ajustes.Si("panel"), out a, out d); bool igual = true; bool[] g = Zonas.Rotos();
+                for (int i = 0; i < q.Length; i++)
+                {
+                    int x = i % cols, y = i / cols; igual &= g[i] == roto[i];
+                    q[i].Background = roto[i] ? Brushes.Black : a.Tiene(x, y) ? Pincel("#9CC9F5") : d.Tiene(x, y) ? B("Rana") : Pincel("#4A554B"); q[i].Foreground = roto[i] ? Pincel("#FF8A64") : a.Tiene(x, y) || d.Tiene(x, y) ? B("SobreRana") : B("Tenue");
+                    q[i].Content = roto[i] ? "\u00d7" : (i + 1).ToString();
+                }
+                Zona pw = Zonas.Pixeles(a, false), pd = Zonas.Pixeles(d, true);
+                res.Text = !ok ? "No queda ning\u00fan trozo sano lo bastante grande para Windows." : "Windows: " + pw.W + " \u00d7 " + pw.H + "\n" + (!Ajustes.Si("panel") ? "Datos: desactivados" : d.Vacia ? "Datos: no caben en lo que queda" : "Datos: " + pd.W + " \u00d7 " + pd.H);
+                if (aplicar != null) { aplicar.IsEnabled = ok && !igual; aplicar.Opacity = ok && !igual ? 1 : 0.5; }
+            };
+            for (int i = 0; i < q.Length; i++)
+            {
+                int k = i; System.Windows.Controls.Primitives.ToggleButton b = new System.Windows.Controls.Primitives.ToggleButton(); b.Style = E("Cuadro"); b.Width = cw - 2; b.Height = ch - 2; Canvas.SetLeft(b, i % cols * cw + 1); Canvas.SetTop(b, i / cols * ch + 1);
+                b.IsChecked = roto[k]; System.Windows.Automation.AutomationProperties.SetName(b, "Cuadro " + (k + 1));
+                b.Checked += delegate { roto[k] = true; pintar(); }; b.Unchecked += delegate { roto[k] = false; pintar(); };
+                // Arrastrando se marcan varios de una vez.
+                b.PreviewMouseLeftButtonDown += delegate(object o, System.Windows.Input.MouseButtonEventArgs m) { pinta = !roto[k]; b.IsChecked = pinta; m.Handled = true; };
+                b.MouseEnter += delegate(object o, System.Windows.Input.MouseEventArgs m) { if (m.LeftButton == System.Windows.Input.MouseButtonState.Pressed) b.IsChecked = pinta; };
+                q[i] = b; lienzo.Children.Add(b);
+            }
+            Button numeros = null; numeros = Boton("Ver los n\u00fameros en la tablet", delegate { ver = !ver; Program.Order("cuadricula", ver ? 1 : 0); numeros.Content = ver ? "Quitar los n\u00fameros" : "Ver los n\u00fameros en la tablet"; });
+            aplicar = Boton("Aplicar", delegate { Zonas.Pon(roto); pintar(); if (ver) { ver = false; Program.Order("cuadricula", 0); numeros.Content = "Ver los n\u00fameros en la tablet"; } });
+            Button sana = Boton("Quitar todas las marcas", delegate { foreach (System.Windows.Controls.Primitives.ToggleButton b in q) b.IsChecked = false; });
+            foreach (Button b in new[] { numeros, aplicar, sana }) { b.HorizontalAlignment = HorizontalAlignment.Left; b.Margin = new Thickness(0, 0, 0, 10); }
+            der.Children.Add(numeros); der.Children.Add(res); der.Children.Add(aplicar); der.Children.Add(sana);
+            StackPanel ley = new StackPanel(); ley.Margin = new Thickness(0, 8, 0, 0); der.Children.Add(ley);
+            foreach (string[] l in new[] { new[] { "#9CC9F5", "Monitor de Windows" }, new[] { "#6FD361", "Datos de la PC" }, new[] { "#000000", "Roto, siempre apagado" }, new[] { "#4A554B", "Sano, sin usar" } })
+            {
+                StackPanel f = new StackPanel(); f.Orientation = Orientation.Horizontal; f.Margin = new Thickness(0, 3, 0, 3); Border m = new Border(); m.Width = m.Height = 14; m.CornerRadius = new CornerRadius(3); m.Background = Pincel(l[0]); m.BorderBrush = B("Tenue"); m.BorderThickness = new Thickness(l[0] == "#000000" ? 1 : 0); f.Children.Add(m);
+                TextBlock t = new TextBlock(); t.Text = l[1]; t.FontSize = 13; t.Foreground = B("Tenue"); t.Margin = new Thickness(8, 0, 0, 0); f.Children.Add(t); ley.Children.Add(f);
+            }
+            pintar();
+            Fila(cuerpo, "Mostrar los datos de la PC", "Apagado, toda la parte sana ser\u00e1 monitor de Windows.", Llave(delegate { return Ajustes.Si("panel"); }, delegate(bool v) { Ajustes.Pon("panel", v ? 1 : 0); pintar(); }));
+            Fila(p, "Cambiar de tablet", "Desconecta la actual y conecta la nueva despu\u00e9s de pulsar.", Boton("Usar otra tablet", Program.Olvidar));
+        }
+        static Brush Pincel(string c) { return (Brush)new BrushConverter().ConvertFromString(c); }
 
         void Panel(StackPanel p)
         {
@@ -118,17 +184,21 @@ namespace MonitorTablet
         {
             Titulo(p, "Posici\u00f3n de la tablet", "Tambi\u00e9n con la flecha de girar de la tablet.");
             WrapPanel g = new WrapPanel(); g.Margin = new Thickness(0, 4, -12, 4); List<RadioButton> l = new List<RadioButton>();
-            // zona de datos, zona de Windows y camara de cada posicion, sobre un dibujo de 10x16 o 16x10
-            double[][] d = { new double[] { 10, 16, 0, 0, 5, 8, 0, 8, 10, 8, 5, -1 }, new double[] { 16, 10, 8, 0, 8, 5, 0, 0, 8, 10, 17, 5 }, new double[] { 10, 16, 5, 8, 5, 8, 0, 0, 10, 8, 5, 17 }, new double[] { 16, 10, 0, 5, 8, 5, 8, 0, 8, 10, -1, 5 } };
+            Zona zw, zd; Zonas.Calcular(Zonas.Rotos(), Ajustes.Si("panel"), out zw, out zd); bool alta = Zonas.Alto >= Zonas.Ancho;
+            string[] nombres = alta ? Estado.Posiciones : new[] { "Normal", "De lado", "De cabeza", "Del otro lado" };
             for (int i = 0; i < 4; i++)
             {
-                int k = i; double z = 5.2; double[] q = d[i]; Canvas c = new Canvas(); c.Width = 126; c.Height = 112;
-                double ox = (126 - q[0] * z) / 2, oy = (112 - q[1] * z) / 2;
-                Caja(c, ox - 5, oy - 5, q[0] * z + 10, q[1] * z + 10, "#2C352D", 6, null); Caja(c, ox, oy, q[0] * z, q[1] * z, "#000000", 0, null);
-                Caja(c, ox + q[2] * z + 1, oy + q[3] * z + 1, q[4] * z - 2, q[5] * z - 2, "#6FD361", 2, "Datos"); Caja(c, ox + q[6] * z + 1, oy + q[7] * z + 1, q[8] * z - 2, q[9] * z - 2, "#9CC9F5", 2, "Windows");
-                Ellipse o = new Ellipse(); o.Width = o.Height = 5; o.Fill = B("Tinta"); Canvas.SetLeft(o, ox + (q[10] < 0 ? -5 : q[10] > q[0] ? q[0] * z : q[10] * z - 2.5)); Canvas.SetTop(o, oy + (q[11] < 0 ? -5 : q[11] > q[1] ? q[1] * z : q[11] * z - 2.5)); c.Children.Add(o);
-                StackPanel s = new StackPanel(); s.Children.Add(c); TextBlock t = new TextBlock(); t.Text = Estado.Posiciones[i]; t.FontSize = 12.5; t.HorizontalAlignment = HorizontalAlignment.Center; t.Margin = new Thickness(0, 0, 0, 5); s.Children.Add(t);
-                RadioButton r = Ficha(s, "posicion", Estado.Posiciones[i]); r.Checked += delegate { if (!cargando) Program.Order("posicion", k); };
+                int k = i; Canvas c = new Canvas(); c.Width = 126; c.Height = 112;
+                bool lado = i % 2 == 1; double an = lado ? Zonas.Alto : Zonas.Ancho, al = lado ? Zonas.Ancho : Zonas.Alto, z = 84 / Math.Max(an, al); an *= z; al *= z;
+                double ox = (126 - an) / 2, oy = (112 - al) / 2;
+                Caja(c, ox - 5, oy - 5, an + 10, al + 10, "#2C352D", 6, null); Caja(c, ox, oy, an, al, "#000000", 0, null);
+                double[] d = Zonas.Girar(zd, k), u = Zonas.Girar(zw, k);
+                if (!zd.Vacia) Caja(c, ox + d[0] * an + 1, oy + d[1] * al + 1, (d[2] - d[0]) * an - 2, (d[3] - d[1]) * al - 2, "#6FD361", 2, "Datos");
+                if (!zw.Vacia) Caja(c, ox + u[0] * an + 1, oy + u[1] * al + 1, (u[2] - u[0]) * an - 2, (u[3] - u[1]) * al - 2, "#9CC9F5", 2, "Windows");
+                Ellipse o = new Ellipse(); o.Width = o.Height = 5; o.Fill = B("Tinta");      // el borde de arriba en la postura natural, donde suele estar la camara
+                Canvas.SetLeft(o, k == 0 || k == 2 ? 60.5 : k == 1 ? ox + an : ox - 5); Canvas.SetTop(o, k == 0 ? oy - 5 : k == 2 ? oy + al : 53.5); c.Children.Add(o);
+                StackPanel s = new StackPanel(); s.Children.Add(c); TextBlock t = new TextBlock(); t.Text = nombres[i]; t.FontSize = 12.5; t.HorizontalAlignment = HorizontalAlignment.Center; t.Margin = new Thickness(0, 0, 0, 5); s.Children.Add(t);
+                RadioButton r = Ficha(s, "posicion", nombres[i]); r.Checked += delegate { if (!cargando) Program.Order("posicion", k); };
                 l.Add(r); g.Children.Add(r);
             }
             sync.Add(delegate { l[Math.Min(3, Estado.Posicion)].IsChecked = true; });
@@ -168,7 +238,10 @@ namespace MonitorTablet
                 sync.Add(delegate { r.IsChecked = es(); });
             }
             Fila(p, "Modo", "Ajusta las tres opciones de abajo. \u00abEquilibrado\u00bb va casi igual de r\u00e1pido y gasta menos.", b);
-            Fila(p, "Resoluci\u00f3n", "M\u00e1s alta: caben m\u00e1s cosas, con letra m\u00e1s peque\u00f1a. La original es 800 \u00d7 640.", Tramos("resolucion", new[] { 75, 100, 125, 150 }, null, "600 \u00d7 480", "800 \u00d7 640", "1000 \u00d7 800", "1200 \u00d7 960"));
+            // Solo las que el monitor virtual ofrece y tienen sentido en esta pantalla.
+            List<int> tam = new List<int>(); List<string> medidas = new List<string>();
+            foreach (int z in new[] { 50, 75, 100, 125, 150 }) { int a = VirtualDisplay.BW * z / 100, h = VirtualDisplay.BH * z / 100, g2 = Math.Max(a, h); if (z != 100 && (g2 < 500 || g2 > 1920) || tam.Count == 4) continue; tam.Add(z); medidas.Add(a + " \u00d7 " + h); }
+            Fila(p, "Resoluci\u00f3n", "M\u00e1s alta: caben m\u00e1s cosas, con letra m\u00e1s peque\u00f1a. La de tu tablet es " + VirtualDisplay.BW + " \u00d7 " + VirtualDisplay.BH + ".", Tramos("resolucion", tam.ToArray(), null, medidas.ToArray()));
             Fila(p, "Cuadros por segundo", "La tablet muestra 60. Con 120 el retraso casi no baja y gasta m\u00e1s; con 30 ahorra.", Tramos("cuadros", new[] { 30, 60, 120 }, ""));
             Fila(p, "Calidad de imagen", "M\u00e1s calidad da texto m\u00e1s n\u00edtido con movimiento.", Tramos("calidad", new[] { 8, 16, 24, 40 }, null, "8 Mb/s", "16 Mb/s", "24 Mb/s", "40 Mb/s"));
             Fila(p, "Imagen congelada o con fallos", "Vuelve a empezar la transmisi\u00f3n. Tarda un segundo.", Boton("Reconectar imagen", Program.Restart));

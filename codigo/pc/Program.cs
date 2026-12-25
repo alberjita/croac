@@ -115,11 +115,14 @@ namespace MonitorTablet
             Thread.Sleep(400);              // da tiempo a que el aviso salga por USB
         }
         static volatile Process encoder;
+        /// Manda a la tablet el reparto de la pantalla; si no cambia, ella lo ignora.
+        public static void Repartir() { string z = Zonas.Orden(); if (z != null) Send(z); }
         public static void Order(string name, int value) { Send("K " + name + " " + value); }
         static void Changed(string k)
         {
             if (k == "pulso" || k == "brillo" || k == "inactividad" || k == "sonido" || k == "modo" || k == "volumen" || k == "volcable") Order(k, Ajustes.De(k));
-            else if (k == "calidad") Restart();
+            else if (k == "panel") Repartir();
+            else if (k == "calidad" || k == "procesador") Restart();
             else if (k == "resolucion") { TcpClient v = video; if (v != null) v.Close(); }      // la tablet vuelve a llamar y recibe el tamano nuevo
             else if (k == "tactil") touch.Release();
             refresh = true;
@@ -139,7 +142,8 @@ namespace MonitorTablet
         }
 
         // ---- USB
-        static string Adb(string args)
+        static string Adb(string args) { return Adb(args, 12000); }
+        static string Adb(string args, int max)
         {
             ProcessStartInfo i = new ProcessStartInfo(Path.Combine(Dir, "adb.exe"), args);
             i.UseShellExecute = false; i.CreateNoWindow = true; i.RedirectStandardOutput = true;
@@ -148,7 +152,7 @@ namespace MonitorTablet
                 StringBuilder o = new StringBuilder();
                 p.OutputDataReceived += delegate(object x, DataReceivedEventArgs e) { if (e.Data != null) lock (o) o.Append(e.Data).Append('\n'); };
                 p.BeginOutputReadLine();
-                if (!p.WaitForExit(12000)) { p.Kill(); Log("adb no responde: " + args); }
+                if (!p.WaitForExit(max)) { p.Kill(); Log("adb no responde: " + args); }
                 else Thread.Sleep(50);
                 lock (o) return o.ToString();
             }
@@ -158,14 +162,50 @@ namespace MonitorTablet
         {
             string f = Path.Combine(Dir, "tablet.txt"), todos = Adb("devices");
             if (Serial == "" && File.Exists(f)) Serial = File.ReadAllText(f).Trim();
-            if (Serial != "") return todos.Contains(Serial + "\tdevice");
+            if (Serial != "")
+            {
+                if (todos.Contains(Serial + "\tdevice")) return true;
+                Estado.Aviso = todos.Contains(Serial + "\tunauthorized") ? "Mira la tablet y acepta el permiso de depuraci\u00f3n USB." : "Conecta tu tablet por USB. Si ahora usas otra, pulsa \u00abUsar otra tablet\u00bb.";
+                return false;
+            }
+            bool hay = false, nueva = false;
             foreach (string l in todos.Split('\n'))
             {
-                string[] q = l.Split('\t'); if (q.Length != 2 || q[1].Trim() != "device") continue;
-                if (!Adb("-s " + q[0] + " shell pm path local.monitortablet").Contains("package:")) continue;
-                Serial = q[0]; File.WriteAllText(f, Serial); Log("tablet encontrada"); return true;
+                string[] q = l.Split('\t'); if (q.Length != 2) continue; string e = q[1].Trim(); hay = true;
+                if (e == "unauthorized") { Estado.Aviso = "Mira la tablet y acepta el permiso de depuraci\u00f3n USB."; continue; }
+                if (e != "device") { Estado.Aviso = "La tablet est\u00e1 enchufada pero no responde. Desconecta y conecta el cable."; continue; }
+                if (!Adb("-s " + q[0] + " shell pm path local.monitortablet").Contains("package:"))
+                {
+                    if (Estado.Nueva != q[0]) { string m = Adb("-s " + q[0] + " shell getprop ro.product.model").Trim(); Estado.NuevaNombre = m.Length > 0 ? m : "Equipo Android"; Estado.Nueva = q[0]; }
+                    nueva = true; continue;
+                }
+                Serial = q[0]; File.WriteAllText(f, Serial); Log("tablet encontrada"); Estado.Aviso = Estado.Nueva = ""; return true;
             }
+            if (!nueva) Estado.Nueva = "";
+            if (nueva) Estado.Aviso = ""; else if (!hay) Estado.Aviso = "No veo ninguna tablet. Con\u00e9ctala por USB con la depuraci\u00f3n USB activada.";
             return false;
+        }
+        /// Pone la app en un equipo nuevo. El programa lo encontrara solo unos segundos despues.
+        public static void Instalar()
+        {
+            string s = Estado.Nueva; if (s == "" || Estado.Instalando) return; Estado.Instalando = true;
+            ThreadPool.QueueUserWorkItem(delegate
+            {
+                try
+                {
+                    string r = Adb("-s " + s + " install -r \"" + Path.Combine(Dir, "Croac.apk") + "\"", 120000); Log("instalar: " + r.Trim().Replace("\n", " "));
+                    Estado.Aviso = r.Contains("Success") ? "Instalada. Conectando\u2026" : "La tablet no acept\u00f3 la app. Desbloquea su pantalla y vuelve a intentarlo.";
+                    if (r.Contains("Success")) Estado.Nueva = "";
+                }
+                catch (Exception e) { Log("instalar: " + e.Message); }
+                finally { Estado.Instalando = false; }
+            });
+        }
+        /// Olvida la tablet actual para usar otra.
+        public static void Olvidar()
+        {
+            Serial = ""; try { File.Delete(Path.Combine(Dir, "tablet.txt")); } catch (IOException) { }
+            TcpClient a = video, b = control; if (a != null) a.Close(); if (b != null) b.Close();
         }
         static void AdbLoop()
         {
@@ -201,7 +241,7 @@ namespace MonitorTablet
                     Screens s = Screens.Find();
                     if (s != null)
                     {
-                        if (s.Width != VirtualDisplay.W || s.Height != VirtualDisplay.H) { Log("modo " + s.Width + "x" + s.Height + " -> " + s.SetMode()); for (int k = 0; k < 40 && ((s = Screens.Find()) == null || s.Width != VirtualDisplay.W); k++) Thread.Sleep(25); }
+                        if (s.Width != VirtualDisplay.W || s.Height != VirtualDisplay.H) { Log("modo " + s.Width + "x" + s.Height + " -> " + s.SetMode()); for (int k = 0; k < 40 && ((s = Screens.Find()) == null || s.Width != VirtualDisplay.W || s.Height != VirtualDisplay.H); k++) Thread.Sleep(25); }
                         if (s != null) { screen = s; return s; }
                     }
                     if (i == 15) Screens.Extend();
@@ -233,11 +273,12 @@ namespace MonitorTablet
                         try
                         {
                             // Lo primero que envia la tablet es su posicion: 0 vertical, 1 acostada (camara a la derecha), 2 de cabeza, 3 acostada (camara a la izquierda).
-                            byte[] pos = new byte[1]; c.ReceiveTimeout = 5000; Flv.Full(c.GetStream(), pos, 1); c.ReceiveTimeout = 0;
-                            bool side = pos[0] == 1 || pos[0] == 3;
-                            Log("tablet conectada, posicion " + pos[0]);
+                            // y cuanto mide la zona de Windows en su pantalla.
+                            byte[] pos = new byte[5]; c.ReceiveTimeout = 5000; Flv.Full(c.GetStream(), pos, 5); c.ReceiveTimeout = 0;
+                            int zw = pos[1] << 8 | pos[2], zh = pos[3] << 8 | pos[4]; if (zw < 64 || zh < 64) throw new IOException("medidas imposibles");
+                            Log("tablet conectada, posicion " + pos[0] + ", zona de " + zw + "x" + zh);
                             touch.Release();
-                            lock (displayGate) VirtualDisplay.Size(side);
+                            lock (displayGate) VirtualDisplay.Size(zw, zh);
                             int wh = VirtualDisplay.W << 16 | VirtualDisplay.H;      // primero, el tamano de la imagen
                             c.GetStream().Write(new[] { (byte)(wh >> 24), (byte)(wh >> 16), (byte)(wh >> 8), (byte)wh }, 0, 4);
                             while (!quit) Stream(c.GetStream());
@@ -292,6 +333,8 @@ namespace MonitorTablet
                                 if (m[0] == 10) Extras.PlayPause();
                                 else if (m[0] == 23) { Estado.Estilo = m[2]; Estado.Posicion = m[3]; Estado.Brillo = m[4] << 8 | m[5]; }
                                 else if (m[0] == 20) { Estado.Decodificador = m[2] << 8 | m[3]; tablet = string.Format("decodificador {0:0.0} ms (max {1:0})", (m[2] << 8 | m[3]) / 10.0, m[4] << 8 | m[5]); }
+                                else if (m[0] == 27) { Zonas.Pantalla(m[2] << 8 | m[3], m[4] << 8 | m[5]); Repartir(); }
+                                else if (m[0] == 32) { byte[] t = new byte[m[2] << 8 | m[3]]; Flv.Full(n, t, t.Length); Estado.Modelo = Encoding.UTF8.GetString(t); }
                                 else if (m[0] == 26) { Estado.Corriente = (m[2] << 8 | m[3]) - 32768; Estado.Bateria = m[4] << 8 | m[5]; }
                                 else if (m[0] == 24) { Estado.Retraso = m[2] << 8 | m[3]; Estado.Cortes = m[4] << 8 | m[5]; }
                                 else if (m[0] == 25) Ajustes.Pon(m[3] == 1 ? "volcable" : "volumen", m[4] << 8 | m[5]);     // lo cambiaron en la tablet o en los audifonos

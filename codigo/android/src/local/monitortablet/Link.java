@@ -22,7 +22,7 @@ class Link {
     private final ArrayBlockingQueue<byte[]> out = new ArrayBlockingQueue<byte[]>(256);
     private volatile boolean run;
     private volatile Socket sock;
-    interface Orders { void order(String name, int value); void connected(); void lost(); void pulse(); }
+    interface Orders { void order(String name, int value); void connected(); void lost(); void pulse(); void zones(String s); }
     private final Orders orders;
 
     Link(Dashboard d, CursorLayer c, Orders o) { dash = d; cursor = c; orders = o; }
@@ -101,6 +101,7 @@ class Link {
                     alive = System.currentTimeMillis(); quick(fd);
                     char k = line.isEmpty() ? ' ' : line.charAt(0);
                     if (k == 'C' || k == 'S') cursor.command(line);
+                    else if (k == 'Z') orders.zones(line.substring(1).trim());    // reparto de la pantalla
                     else if (k == 'K') {                    // "K nombre valor": ajuste cambiado desde la PC
                         String[] q = line.split(" ");
                         orders.order(q[1], Integer.parseInt(q[2]));

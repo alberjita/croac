@@ -2,7 +2,7 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/Windows-11-6FD361?style=flat-square&labelColor=1B211C" alt="Windows 11">
-  <img src="https://img.shields.io/badge/Android-11-6FD361?style=flat-square&labelColor=1B211C" alt="Android 11">
+  <img src="https://img.shields.io/badge/Android-8%20o%20superior-6FD361?style=flat-square&labelColor=1B211C" alt="Android 8 o superior">
   <img src="https://img.shields.io/badge/conexi%C3%B3n-USB-6FD361?style=flat-square&labelColor=1B211C" alt="Conexión USB">
   <img src="https://img.shields.io/badge/hecho%20con-C%23%20y%20Java-6FD361?style=flat-square&labelColor=1B211C" alt="Hecho con C# y Java">
 </p>
@@ -11,16 +11,19 @@
 
 Nació para rescatar una tablet con un cuarto de la pantalla dañado. En vez de tirarla, Croac apaga esa parte, usa la que está a su lado para mostrar los datos de la PC y convierte la mitad sana en un monitor táctil de verdad. Windows solo ve el trozo que funciona, así que ninguna ventana se pierde en la zona rota.
 
+Sirve para otras tablets y teléfonos: **[sigue la guía](#guía-recicla-tu-pantalla)**.
+
 <p align="center"><img src="imagenes/croac.gif" alt="Los diez estilos del panel, uno tras otro" width="330"></p>
 
 ## Qué hace
 
 - 🖥️ **Monitor extra por USB.** 60 imágenes por segundo, táctil, sin wifi y sin cuentas.
+- 🩹 **Para cualquier pantalla.** Marcas lo que está roto y Croac reparte el resto.
 - 🐸 **Panel de la PC.** CPU, GPU, RAM, temperaturas, FPS, música, internet con electrocardiograma y batería de la tablet.
 - 🎨 **10 estilos.** Se cambian con un toque.
 - 🔄 **4 posiciones.** Al girar la tablet, la zona rota queda siempre apagada y tus ventanas no se encogen.
 - 🎧 **Sonido en los audífonos de la tablet.** Bluetooth o de cable, cada uno con su volumen, y todos siguen al volumen de Windows.
-- 🎚️ **Video a tu gusto.** Resolución de 600 × 480 a 1200 × 960, 30, 60 o 120 cuadros, y un modo que ahorra batería.
+- 🎚️ **Video a tu gusto.** Resolución, 30, 60 o 120 cuadros por segundo, y un modo que ahorra batería.
 - 🌙 **Se duerme con la PC** y despierta sola al encenderla.
 
 ## Los 10 estilos
@@ -63,58 +66,120 @@ Medido con la corriente real de la batería de la tablet, sobre la misma animaci
 
 La tablet solo muestra 60 imágenes por segundo, así que «Rápido» apenas gana 2 ms. Puedes repetir la prueba con [`consumo.py`](codigo/pruebas/consumo.py).
 
-## Qué necesitas
+## Guía: recicla tu pantalla
 
-- **Windows 11** y una tarjeta **NVIDIA** (el video se comprime con NVENC).
-- **[Apollo](https://github.com/ClassicOldSong/Apollo)** instalado: Croac usa su controlador de monitor virtual, SudoVDA.
-- Una tablet **Android** con la **depuración USB** activada.
-- **[Git para Windows](https://git-scm.com/download/win)**, para compilar la app de la tablet.
+### 1. Prepara lo que no es Croac
 
-> [!IMPORTANT]
-> Solo está probado en una **Lenovo TB-8505X** (800 × 1280) con LineageOS 18.1. Las medidas de las zonas son fijas: para otra tablet, u otra zona dañada, cambia [`Position.java`](codigo/android/src/local/monitortablet/Position.java), y en la PC, las de [`Display.cs`](codigo/pc/Display.cs) y [`Program.cs`](codigo/pc/Program.cs).
+- Instala un Android limpio, como LineageOS, en la tablet o el teléfono que ya no uses (Android 8 o superior).
+- Activa la depuración USB en sus opciones de desarrollador.
+- Instala [Apollo](https://github.com/ClassicOldSong/Apollo) en tu PC con Windows 11: trae el controlador del monitor virtual.
+- Instala [Git para Windows](https://git-scm.com/download/win).
 
-## Instalación
+### 2. Compila Croac
 
-1. Descarga las herramientas (unos 500 MB, cada una de su página oficial):
+Descarga este repositorio y abre **Git Bash** en su carpeta.
 
-   ```powershell
-   powershell -ExecutionPolicy Bypass -File codigo\preparar.ps1
+1. Baja las herramientas. Son unos 500 MB, cada una de su página oficial, y solo se hace una vez:
+
+   ```bash
+   powershell -ExecutionPolicy Bypass -File codigo/preparar.ps1
    ```
 
-2. Compila la app de la tablet, desde Git Bash:
+2. Compila la app de la tablet y el programa de Windows:
 
    ```bash
    bash codigo/android/build.sh
+   cmd //c "codigo\pc\build.cmd"
    ```
 
-3. Compila Croac y cópialo a su carpeta:
+3. Junta todo en la carpeta `programa`:
 
-   ```powershell
-   codigo\pc\build.cmd
-   copy codigo\build\pc\Croac.exe programa\
+   ```bash
+   cp codigo/build/pc/Croac.exe programa/
+   cp codigo/build/MonitorTablet.apk programa/Croac.apk
    ```
 
-4. Conecta la tablet por USB, acepta el permiso de depuración e instala la app:
+Esa carpeta es todo lo que Croac necesita. Puedes moverla a donde quieras.
 
-   ```powershell
-   programa\adb.exe install codigo\build\MonitorTablet.apk
-   ```
+### 3. Conecta la tablet
 
-5. Abre `programa\Croac.exe`. La tablet se enciende y aparece como monitor en unos segundos.
+1. Abre `programa\Croac.exe`. Aparece una rana junto al reloj: haz clic en ella.
+2. Conecta la tablet por USB y acepta en ella el permiso de depuración. Marca «Permitir siempre».
+3. En la página **Mi tablet**, Croac dirá qué equipo encontró. Pulsa **Instalar en la tablet**.
 
-**Opcional, para ver FPS y temperatura del procesador:** en una consola de administrador,
+En unos segundos la tablet se enciende como segundo monitor. Croac lee su resolución: no hay que escribir medidas en ningún sitio.
+
+### 4. Marca la parte rota
+
+Si la pantalla está sana, salta este paso.
+
+<table><tr>
+<td><img src="imagenes/cuadricula.png" alt="Cuadrícula numerada del 1 al 96 en la pantalla de la tablet" width="230"></td>
+<td><img src="imagenes/mi-tablet.png" alt="Página Mi tablet: cuadros rotos en negro, Windows en azul y datos en verde"></td>
+</tr></table>
+
+1. En **Mi tablet**, pulsa **Ver los números en la tablet**. Toda la pantalla se llena de cuadros numerados.
+2. Mira qué números no se ven bien y haz clic en esos mismos cuadros en la PC. Puedes arrastrar para marcar varios.
+3. Croac enseña al momento cómo quedaría: **azul** para el monitor de Windows, **verde** para los datos y **negro** para lo roto, que no se usa nunca.
+4. Pulsa **Aplicar**.
+
+Croac prueba todos los rectángulos sanos y se queda con la mejor pareja: el mayor sitio posible para Windows y uno legible para los datos. Si solo quieres un monitor, apaga **Mostrar los datos de la PC** y Windows ocupará toda la parte sana.
+
+Las marcas se guardan para cada tamaño de pantalla, así que puedes alternar entre equipos distintos.
+
+### 5. Colócala a tu gusto
+
+- **Girar:** en **Pantalla**, o con la flecha de la tablet. Hay cuatro posiciones y la parte rota queda siempre apagada.
+- **Sitio del monitor:** ponlo donde quieras en *Configuración de Windows > Pantalla*. Croac no lo mueve.
+- **Estilo del panel:** en **Estilos**, o con los cuatro cuadritos de la tablet.
+
+### 6. Ajusta el video
+
+En **Video** elige un modo:
+
+| Modo | Cuándo usarlo |
+|---|---|
+| **Equilibrado** | Para casi todo |
+| **Ahorro** | Si la batería de la tablet baja estando enchufada, o si va justa de potencia |
+| **Rápido** | Si quieres rascar los últimos 2 ms |
+
+La **resolución** cambia el tamaño del escritorio: más alta, caben más cosas con letra más pequeña. Las opciones salen de la medida de tu pantalla.
+
+Croac comprime el video con la tarjeta gráfica (NVIDIA, AMD o Intel). Si no hay ninguna compatible, usa el procesador.
+
+### 7. Sonido en los audífonos (opcional)
+
+En **Audífonos**, enciende el Bluetooth de la tablet, pulsa **Buscar audífonos** y conéctalos. Los de cable funcionan al enchufarlos. El volumen de Windows manda sobre todo, y cada aparato tiene además el suyo.
+
+### 8. FPS y temperatura del procesador (opcional)
+
+En una consola de PowerShell **como administrador**:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File codigo\instalar-sensores.ps1 -User "$env:USERDOMAIN\$env:USERNAME"
 ```
 
-Instala el controlador PawnIO y un lector que corre como administrador. Está separado de Croac para que el programa principal no necesite esos permisos.
+Instala el controlador PawnIO y un lector aparte, para que Croac no necesite permisos de administrador.
+
+### Si algo falla
+
+| Qué pasa | Qué hacer |
+|---|---|
+| Croac no ve la tablet | Usa un cable que transmita datos y revisa la depuración USB |
+| Pide aceptar el permiso | Desbloquea la tablet: el aviso sale en su pantalla |
+| No se instala la app | Desbloquea la tablet. En algunas marcas hay que activar también «Instalar por USB» |
+| La imagen se congela | **Video > Reconectar imagen** |
+| Quieres usar otro equipo | **Mi tablet > Usar otra tablet**, y conéctalo |
+| Otra cosa | Mira `programa\registro.txt` |
+
+> [!NOTE]
+> **Qué está probado:** una Lenovo TB-8505X (800 × 1280, Android 11) con tarjeta NVIDIA, y en esa misma tablet, pantallas simuladas de 1200 × 2000 y 1280 × 800 y la compresión con el procesador. Con AMD, Intel y otras versiones de Android debería funcionar, pero aún no se ha probado. Si lo intentas, cuéntalo en un *issue*.
 
 ## Cómo funciona
 
 ```mermaid
 flowchart LR
-  A[Monitor virtual<br>SudoVDA] --> B[Captura<br>DXGI] --> C[H.264<br>NVENC] -->|USB| D[Decodificador<br>de la tablet]
+  A[Monitor virtual<br>SudoVDA] --> B[Captura<br>DXGI] --> C[H.264<br>tarjeta gráfica] -->|USB| D[Decodificador<br>de la tablet]
   E[Sonido de<br>los programas] -->|USB, sin comprimir| F[Audífonos]
   G[Sensores] -->|USB| H[Panel de datos]
   D -.->|toques| A
