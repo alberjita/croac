@@ -10,7 +10,11 @@ namespace MonitorTablet
     public class VirtualDisplay : IDisposable
     {
         public const int HZ = 120;     // compone y captura el doble de seguido; la tablet muestra 60
-        public static int W = 800, H = 640;   // cambia con la posicion de la tablet
+        public const int BW = 800, BH = 640;  // lo que ocupa en la tablet
+        public static int W = BW, H = BH;     // tamano del monitor: cambia con la posicion y con la resolucion elegida
+        public static bool Side;              // acostada
+        /// Calcula el tamano. El controlador ofrece el 50, 75, 100, 125 y 150 % del original; la tablet ajusta la imagen a su zona.
+        public static void Size(bool side) { int z = Ajustes.De("resolucion"); Side = side; W = (side ? BH : BW) * z / 100; H = (side ? BW : BH) * z / 100; }
 
         static Guid iface = new Guid("e5bcc234-1e0c-418a-a0d4-ef8b7501414d");
         static readonly Guid monitor = new Guid("7d2f6a10-52c1-4b7e-9a51-800640850500"); // fijo: Windows recuerda su posicion
@@ -65,7 +69,7 @@ namespace MonitorTablet
             dev = CreateFile(DevicePath(), 0xC0000000, 3, IntPtr.Zero, 3, 0, IntPtr.Zero);
             if (dev.ToInt64() == -1) throw new Win32Exception();
             AddParams p = new AddParams();
-            p.W = (uint)Math.Max(W, H); p.H = (uint)Math.Min(W, H); p.Hz = HZ; p.Id = monitor;
+            p.W = BW; p.H = BH; p.Hz = HZ; p.Id = monitor;
             p.Name = Pad("Tablet"); p.Serial = Pad("TB8505X");
             int n = Marshal.SizeOf(typeof(AddParams)), ret;
             IntPtr i = Marshal.AllocHGlobal(n), o = Marshal.AllocHGlobal(16);

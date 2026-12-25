@@ -95,8 +95,8 @@ class ScreenView extends SurfaceView implements SurfaceHolder.Callback2 {
             sock = Link.connect(Link.VIDEO);
             sock.getOutputStream().write(pos.ordinal());   // la PC ajusta el monitor a esta posicion
             DataInputStream in = new DataInputStream(new BufferedInputStream(sock.getInputStream(), 1 << 17));
-            int n = in.readInt();   // espera al primer cuadro antes de abrir el decodificador
-            MediaFormat f = MediaFormat.createVideoFormat("video/avc", pos.windows.width(), pos.windows.height());
+            int size = in.readInt(), n = in.readInt();   // tamano de la imagen; despues espera al primer cuadro antes de abrir el decodificador
+            MediaFormat f = MediaFormat.createVideoFormat("video/avc", size >>> 16, size & 0xffff);
             f.setInteger("vdec-lowlatency", 1);   // clave de MediaTek; "low-latency" hace fallar a este chip
             f.setInteger(MediaFormat.KEY_PRIORITY, 0);
             f.setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, 1 << 20);

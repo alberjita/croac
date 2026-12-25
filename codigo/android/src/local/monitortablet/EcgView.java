@@ -83,7 +83,7 @@ class EcgView extends View {
         if (look.step > 0) c.drawRect(hx - look.step, hy - look.step, hx + look.step, hy + look.step, p);
         else c.drawCircle(hx, hy, look.stroke * 1.5f, p);
         p.setStyle(Paint.Style.STROKE);
-        if (moving) postInvalidateDelayed(33);
+        if (moving) postInvalidateDelayed(50)     /* 20 por segundo: a este tamano no se nota, y cada redibujo despierta la pantalla entera */;
     }
 
     /** En trazo escalonado, el valor mas extremo del tramo, para no saltarse el pico. */

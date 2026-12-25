@@ -46,7 +46,7 @@ namespace MonitorTablet
             System.Windows.Forms.Integration.ElementHost.EnableModelessKeyboardInterop(w);
             w.SourceInitialized += delegate { int si = 1; DwmSetWindowAttribute(new WindowInteropHelper(w).Handle, 20, ref si, 4); };
             hoja = (ScrollViewer)w.FindName("Hoja"); menu = (StackPanel)w.FindName("Menu");
-            Entrada("Panel de datos", Panel); Entrada("Estilos", Estilos); Entrada("Pantalla", Pantalla); Entrada("Aud\u00edfonos", Audifonos); Entrada("General", General);
+            Entrada("Panel de datos", Panel); Entrada("Estilos", Estilos); Entrada("Pantalla", Pantalla); Entrada("Video", VideoPagina); Entrada("Aud\u00edfonos", Audifonos); Entrada("General", General);
             ((RadioButton)menu.Children[0]).IsChecked = true;
             reloj.Interval = TimeSpan.FromMilliseconds(500); reloj.Tick += delegate { AlDia(); }; reloj.Start(); AlDia();
             w.Closed += delegate { reloj.Stop(); abierta = null; };
@@ -143,9 +143,35 @@ namespace MonitorTablet
             Fila(p, "Apagar la imagen al bloquear la PC", "Vuelve al desbloquear, sin mover tus ventanas.", Llave("oscurecer"));
             Fila(p, "Dormir la tablet al apagar la PC", "Vuelve a su men\u00fa de inicio y despierta sola con la PC.", Llave("dormir"));
             Fila(p, "Apagar su pantalla tras", "Tiempo sin tocarla, una vez en el men\u00fa de inicio.", Tramos("inactividad", new[] { 15, 30, 60, 120, 300 }, null, "15 s", "30 s", "1 min", "2 min", "5 min"));
-            Fila(p, "Calidad de imagen", "M\u00e1s calidad da texto m\u00e1s n\u00edtido con movimiento.", Tramos("calidad", new[] { 8, 16, 24, 40 }, null, "Baja", "Media", "Alta", "M\u00e1xima"));
-            Fila(p, "L\u00edmite de cuadros por segundo", "Con 120 hay menos retraso; con 30, menos consumo.", Tramos("cuadros", new[] { 30, 60, 120 }, ""));
             Fila(p, "Pantalla t\u00e1ctil", "Controla Windows tocando la tablet.", Llave("tactil"));
+        }
+
+        // resolucion, cuadros por segundo y megabits de cada modo
+        static readonly int[][] modos = { new[] { 75, 30, 8 }, new[] { 100, 60, 16 }, new[] { 100, 120, 24 } };
+        void VideoPagina(StackPanel p)
+        {
+            TextBlock e = new TextBlock(); e.FontSize = 15; e.TextWrapping = TextWrapping.Wrap; e.LineHeight = 22; e.Margin = new Thickness(0, 0, 0, 16); p.Children.Add(e);
+            sync.Add(delegate
+            {
+                int ma = Estado.Corriente;
+                e.Text = !Estado.Conectada ? "La tablet no est\u00e1 conectada." : "Ahora: " + VirtualDisplay.W + " \u00d7 " + VirtualDisplay.H + ", " + Estado.Cuadros + " cuadros por segundo, " + (Estado.Caudal / 1000.0).ToString("0.0") + " Mb/s."
+                    + (ma == -32768 ? "" : "\nBater\u00eda de la tablet: " + (Estado.Bateria & 255) + " %. " + (ma < 0 ? "Ahora no carga: gasta " + -ma + " mA." : (Estado.Bateria & 256) != 0 ? "Carga con " + ma + " mA, descontado lo que gasta." : ""));
+            });
+
+            Border b = new Border(); b.Background = B("Capa"); b.CornerRadius = new CornerRadius(9); b.Padding = new Thickness(3); StackPanel g = new StackPanel(); g.Orientation = Orientation.Horizontal; b.Child = g;
+            string[] n = { "Ahorro", "Equilibrado", "R\u00e1pido" };
+            for (int i = 0; i < 3; i++)
+            {
+                int[] m = modos[i]; RadioButton r = new RadioButton(); r.Style = E("Tramo"); r.GroupName = "modovideo"; r.Content = n[i]; g.Children.Add(r);
+                Func<bool> es = delegate { return Ajustes.De("resolucion") == m[0] && Ajustes.De("cuadros") == m[1] && Ajustes.De("calidad") == m[2]; };
+                r.IsChecked = es(); r.Checked += delegate { if (!cargando) { Ajustes.Pon("cuadros", m[1]); Ajustes.Pon("calidad", m[2]); Ajustes.Pon("resolucion", m[0]); } };
+                sync.Add(delegate { r.IsChecked = es(); });
+            }
+            Fila(p, "Modo", "Ajusta las tres opciones de abajo. \u00abEquilibrado\u00bb va casi igual de r\u00e1pido y gasta menos.", b);
+            Fila(p, "Resoluci\u00f3n", "M\u00e1s alta: caben m\u00e1s cosas, con letra m\u00e1s peque\u00f1a. La original es 800 \u00d7 640.", Tramos("resolucion", new[] { 75, 100, 125, 150 }, null, "600 \u00d7 480", "800 \u00d7 640", "1000 \u00d7 800", "1200 \u00d7 960"));
+            Fila(p, "Cuadros por segundo", "La tablet muestra 60. Con 120 el retraso casi no baja y gasta m\u00e1s; con 30 ahorra.", Tramos("cuadros", new[] { 30, 60, 120 }, ""));
+            Fila(p, "Calidad de imagen", "M\u00e1s calidad da texto m\u00e1s n\u00edtido con movimiento.", Tramos("calidad", new[] { 8, 16, 24, 40 }, null, "8 Mb/s", "16 Mb/s", "24 Mb/s", "40 Mb/s"));
+            Fila(p, "Imagen congelada o con fallos", "Vuelve a empezar la transmisi\u00f3n. Tarda un segundo.", Boton("Reconectar imagen", Program.Restart));
         }
 
         void Audifonos(StackPanel p)
@@ -159,6 +185,8 @@ namespace MonitorTablet
             });
             Fila(p, "Volumen de los aud\u00edfonos Bluetooth", "Es el volumen de los propios aud\u00edfonos. Si lo cambias en ellos, aqu\u00ed tambi\u00e9n cambia.", Deslizador("volumen", "Volumen Bluetooth"));
             Fila(p, "Volumen de la tablet", "El que tienen los aud\u00edfonos de cable. Si es alto, la tablet puede pedir que lo aceptes.", Deslizador("volcable", "Volumen de la tablet"));
+
+            Nota(p, "Son los de cada aparato. El volumen de Windows baja todo a la vez, tambi\u00e9n aqu\u00ed.");
 
             CheckBox bt = Llave(delegate { return Estado.Bluetooth[0] == '1'; }, delegate(bool v) { Program.Order("bluetooth", v ? 1 : 0); });
             Fila(p, "Bluetooth de la tablet", "Al apagarlo, el sonido pasa a los de cable si est\u00e1n enchufados.", bt);
@@ -206,7 +234,6 @@ namespace MonitorTablet
                 delegate(bool v) { using (RegistryKey k = Registry.CurrentUser.CreateSubKey(run)) if (v) k.SetValue("Croac", exe); else k.DeleteValue("Croac", false); }));
             Fila(p, "Barra de tareas en la tablet", "Es el ajuste de Windows para todas las pantallas secundarias.", Llave(delegate { using (RegistryKey k = Registry.CurrentUser.OpenSubKey(adv)) return !0.Equals(k.GetValue("MMTaskbarEnabled")); },
                 delegate(bool v) { using (RegistryKey k = Registry.CurrentUser.CreateSubKey(adv)) k.SetValue("MMTaskbarEnabled", v ? 1 : 0, RegistryValueKind.DWord); IntPtr r; SendMessageTimeout(new IntPtr(0xffff), 0x1A, IntPtr.Zero, "TraySettings", 2, 2000, out r); }));
-            Fila(p, "Imagen congelada o con fallos", "Vuelve a empezar la transmisi\u00f3n. Tarda un segundo.", Boton("Reconectar imagen", Program.Restart));
             Fila(p, "La tablet no responde", "La reinicia. La imagen vuelve sola en un minuto.", Boton("Reiniciar tablet", delegate { if (MessageBox.Show(w, "\u00bfReiniciar la tablet? Estar\u00e1 sin imagen alrededor de un minuto.", "Croac", MessageBoxButton.OKCancel) == MessageBoxResult.OK) Program.Reboot(); }));
             Fila(p, "Archivos de Croac", "Programa, ajustes y registro de actividad.", Boton("Abrir carpeta", delegate { Process.Start("explorer.exe", "\"" + AppDomain.CurrentDomain.BaseDirectory.TrimEnd('\\') + "\""); }));
             Fila(p, "Cerrar Croac", "La tablet deja de ser un monitor hasta que lo abras de nuevo.", Boton("Cerrar", System.Windows.Forms.Application.Exit));
@@ -237,7 +264,7 @@ namespace MonitorTablet
             for (int i = 0; i < v.Length; i++)
             {
                 int n = v[i]; RadioButton r = new RadioButton(); r.Style = E("Tramo"); r.GroupName = k; r.Content = unidad == null ? nombres[i] : n + unidad;
-                r.IsChecked = Ajustes.De(k) == n; r.Checked += delegate { if (!cargando) Ajustes.Pon(k, n); }; s.Children.Add(r);
+                r.IsChecked = Ajustes.De(k) == n; r.Checked += delegate { if (!cargando) Ajustes.Pon(k, n); }; s.Children.Add(r); sync.Add(delegate { r.IsChecked = Ajustes.De(k) == n; });
             }
             b.Child = s; return b;
         }

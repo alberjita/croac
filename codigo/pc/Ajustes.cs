@@ -16,8 +16,9 @@ namespace MonitorTablet
             { "hora24", 1 }, { "musica", 1 }, { "programa", 1 },
             { "brillo", 0 },       // 0 = el que tenga la tablet; si no, porcentaje
             { "oscurecer", 1 },    // apagar la imagen al bloquear la PC
-            { "calidad", 24 },     // megabits por segundo
-            { "cuadros", 120 },    // maximo de cuadros por segundo
+            { "calidad", 16 },     // megabits por segundo
+            { "cuadros", 60 },     // maximo de cuadros por segundo; la tablet no muestra mas de 60
+            { "resolucion", 100 }, // tamano del monitor, en porcentaje de lo que ocupa en la tablet
             { "tactil", 1 },
             { "dormir", 1 },       // al apagar la PC, la tablet vuelve a su menu y se duerme
             { "inactividad", 60 }, // segundos hasta que se apaga su pantalla
@@ -37,6 +38,17 @@ namespace MonitorTablet
                 string[] q = l.Split('='); int n;
                 if (q.Length == 2 && v.ContainsKey(q[0].Trim()) && int.TryParse(q[1], out n)) v[q[0].Trim()] = n;
             }
+        }
+        static DateTime leido;
+        /// Si alguien edita config.ini con Croac abierto, aplica lo que haya cambiado.
+        public static void Releer()
+        {
+            if (!File.Exists(file)) return;
+            DateTime t = File.GetLastWriteTimeUtc(file); if (t == leido) return;
+            bool primera = leido == DateTime.MinValue; leido = t; if (primera) return;
+            string[] l; try { l = File.ReadAllLines(file); } catch (IOException) { leido = DateTime.MinValue.AddTicks(1); return; }
+            foreach (string x in l) { string[] q = x.Split('='); int n; if (q.Length == 2 && int.TryParse(q[1], out n)) { bool va; lock (v) va = v.ContainsKey(q[0].Trim()) && v[q[0].Trim()] != n; if (va) Pon(q[0].Trim(), n); } }
+            leido = File.GetLastWriteTimeUtc(file);
         }
         public static int De(string k) { lock (v) return v[k]; }
         public static bool Si(string k) { return De(k) != 0; }
@@ -58,7 +70,7 @@ namespace MonitorTablet
     {
         public static volatile string Audifonos = "", Bluetooth = "0\t0\t0\t"; public static volatile int Retraso, Cortes;
         public static volatile bool Conectada;
-        public static volatile int Cuadros, Decodificador, Cable, Estilo, Posicion, Brillo = 50;   // tiempos en decimas de ms
+        public static volatile int Cuadros, Decodificador, Cable, Estilo, Posicion, Brillo = 50, Caudal, Corriente = -32768, Bateria;   // tiempos en decimas de ms
         public static readonly string[] Estilos = { "Minimalista", "Anillos", "Terminal", "Reloj", "Ecualizador", "Gr\u00e1ficas", "Mosaico", "Segmentos", "Tablero", "8 bits" };
         public static readonly string[] Posiciones = { "Vertical", "C\u00e1mara derecha", "De cabeza", "C\u00e1mara izquierda" };
     }

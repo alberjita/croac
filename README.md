@@ -19,7 +19,8 @@ Nació para rescatar una tablet con un cuarto de la pantalla dañado. En vez de 
 - 🐸 **Panel de la PC.** CPU, GPU, RAM, temperaturas, FPS, música, internet con electrocardiograma y batería de la tablet.
 - 🎨 **10 estilos.** Se cambian con un toque.
 - 🔄 **4 posiciones.** Al girar la tablet, la zona rota queda siempre apagada y tus ventanas no se encogen.
-- 🎧 **Sonido en los audífonos de la tablet.** Bluetooth o de cable, cada uno con su volumen.
+- 🎧 **Sonido en los audífonos de la tablet.** Bluetooth o de cable, cada uno con su volumen, y todos siguen al volumen de Windows.
+- 🎚️ **Video a tu gusto.** Resolución de 600 × 480 a 1200 × 960, 30, 60 o 120 cuadros, y un modo que ahorra batería.
 - 🌙 **Se duerme con la PC** y despierta sola al encenderla.
 
 ## Los 10 estilos
@@ -32,9 +33,9 @@ Croac vive junto al reloj de Windows. Un clic en la rana abre su ventana, y cada
 
 <p align="center"><img src="imagenes/pantalla.png" alt="Página Pantalla: posición de la tablet, brillo y calidad" width="820"></p>
 
-| Panel de datos | Audífonos |
+| Video | Audífonos |
 |---|---|
-| <img src="imagenes/panel.png" alt="Página Panel de datos"> | <img src="imagenes/audifonos.png" alt="Página Audífonos"> |
+| <img src="imagenes/video.png" alt="Página Video: modo, resolución, cuadros por segundo y calidad"> | <img src="imagenes/audifonos.png" alt="Página Audífonos"> |
 
 ## Cuánto tarda
 
@@ -48,6 +49,19 @@ Medido en una i5-10400F con GTX 1660 Super y una Lenovo TB-8505X:
 | Sonido por Bluetooth | unos 200 ms, de los que 120 son de los propios audífonos |
 
 El dato de Bluetooth es con unos Redmi Buds 4 Active en modo de baja latencia. Otros audífonos darán otra cifra.
+
+## Cuánta batería gasta
+
+Medido con la corriente real de la batería de la tablet, sobre la misma animación a pantalla completa:
+
+| Modo | Frente a «Rápido» |
+|---|---|
+| **Rápido:** 120 cuadros, 24 Mb/s | referencia |
+| **Equilibrado:** 60 cuadros, 16 Mb/s | unos 95 mA menos |
+| **Ahorro:** 30 cuadros, 8 Mb/s, 600 × 480 | unos 125 mA menos |
+| Imagen quieta, en cualquier modo | unos 135 mA menos |
+
+La tablet solo muestra 60 imágenes por segundo, así que «Rápido» apenas gana 2 ms. Puedes repetir la prueba con [`consumo.py`](codigo/pruebas/consumo.py).
 
 ## Qué necesitas
 
@@ -106,10 +120,10 @@ flowchart LR
   D -.->|toques| A
 ```
 
-- **Imagen:** se captura solo cuando algo cambia, y la tablet confirma cada cuadro para que nunca se forme cola.
+- **Imagen:** se envía solo cuando algo cambia de verdad, y la tablet confirma cada cuadro para que nunca se forme cola. Con la imagen quieta, el decodificador descansa.
 - **Cursor:** viaja aparte del video y se dibuja como una capa propia, así que se siente pegado al ratón.
 - **Giro:** el monitor virtual se rota en lugar de quitarse y volver a crearse. Por eso Windows no reacomoda tus ventanas.
-- **Sonido:** se toma de los programas antes de los efectos de la salida de Windows, y la velocidad se corrige menos de un 0.05 % para que los relojes de la PC y la tablet no se separen.
+- **Sonido:** se toma de los programas antes de los efectos de la salida de Windows. El volumen de Windows viaja aparte y se aplica al final, sin perder calidad. La velocidad se corrige menos de un 0.05 % para que los relojes de la PC y la tablet no se separen.
 
 ## Carpetas
 
@@ -118,7 +132,7 @@ flowchart LR
 | [`codigo/pc`](codigo/pc) | Programa de Windows, en C# |
 | [`codigo/android`](codigo/android) | App de la tablet, en Java y sin Android Studio |
 | [`codigo/sensores`](codigo/sensores) | Lector de FPS y temperatura |
-| [`codigo/pruebas`](codigo/pruebas) | Pruebas de retraso, giro, táctil y sonido |
+| [`codigo/pruebas`](codigo/pruebas) | Pruebas de retraso, consumo, giro, táctil y sonido |
 | `programa` | Aquí queda Croac listo para usar |
 
 ## Bueno saberlo

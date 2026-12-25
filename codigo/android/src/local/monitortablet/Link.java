@@ -22,7 +22,7 @@ class Link {
     private final ArrayBlockingQueue<byte[]> out = new ArrayBlockingQueue<byte[]>(256);
     private volatile boolean run;
     private volatile Socket sock;
-    interface Orders { void order(String name, int value); void connected(); void lost(); }
+    interface Orders { void order(String name, int value); void connected(); void lost(); void pulse(); }
     private final Orders orders;
 
     Link(Dashboard d, CursorLayer c, Orders o) { dash = d; cursor = c; orders = o; }
@@ -108,6 +108,7 @@ class Link {
                         int dt = (int) (System.nanoTime() / 100000) - Integer.parseInt(line.substring(1));
                         number(22, Math.max(0, dt) << 16);
                     } else if (k == ' ') {                  // senal de vida, cada 2 s
+                        if (count % 2 == 0) orders.pulse();
                         if (count++ % 5 == 0) number(21, (int) (System.nanoTime() / 100000));   // mide el cable
                     } else if (k == '{') {
                         dash.update(new JSONObject(line));

@@ -54,7 +54,7 @@ class Audio {
     private class Session {
         final boolean blue, call;
         final int hz; final double base; final float[] sinc;
-        final short[] ring = new short[SIZE * 2];
+        final float[] ring = new float[SIZE * 4];        // guardado dos veces seguidas, para leer siempre de un tiron
         volatile long wr;                       // cuadros recibidos
         volatile boolean run = true;
         volatile Socket sock;
@@ -64,7 +64,7 @@ class Audio {
 
         void begin() {
             new Thread("sonido-usb") { public void run() { read(); } }.start();
-            new Thread("sonido") { public void run() { try { play(); } catch (RuntimeException e) { android.util.Log.e("MonitorTablet", "sonido", e); } } }.start();
+            new Thread("sonido") { public void run() { while (run) try { play(); } catch (RuntimeException e) { android.util.Log.e("MonitorTablet", "sonido", e); SystemClock.sleep(500); } /* un fallo no debe dejar mudo */ } }.start();
         }
         void end() { run = false; Link.close(sock); }
 
@@ -84,7 +84,7 @@ class Audio {
                         have += n; int f = have / 4; long w = wr;
                         for (int i = 0, o = 0; i < f; i++, o += 4) {
                             int p = (int) ((w + i) & (SIZE - 1)) * 2;
-                            ring[p] = (short) (b[o] & 255 | b[o + 1] << 8); ring[p + 1] = (short) (b[o + 2] & 255 | b[o + 3] << 8);
+                            ring[p] = ring[p + SIZE * 2] = (short) (b[o] & 255 | b[o + 1] << 8) / 32768f; ring[p + 1] = ring[p + 1 + SIZE * 2] = (short) (b[o + 2] & 255 | b[o + 3] << 8) / 32768f;
                         }
                         have -= f * 4; if (have > 0) System.arraycopy(b, f * 4, b, 0, have);
                         fresh = SystemClock.elapsedRealtime(); wr = w + f;
@@ -115,12 +115,12 @@ class Audio {
             long rd = wr, written = 0, dry = 0, tick = SystemClock.elapsedRealtime(), clean = tick; double frac = 0, ratio = 1;
             final int kind = blue ? 1 : 0; final long born = SystemClock.elapsedRealtime(); double calm = 0; int gain = 0;
             int floor = learned[kind], low = Integer.MAX_VALUE, cuts = 0, under = 0, quiet = 0, start = ms(blue && !call ? 25 : 20);
-            double depth = 0; boolean waiting = true, grown = false;
+            float now = level; double depth = 0; boolean waiting = true, grown = false;
             t.play();
             try {
                 while (run) {
                     long time = SystemClock.elapsedRealtime();
-                    if (waiting && time - fresh > 300000 && t.getPlayState() == AudioTrack.PLAYSTATE_PLAYING) t.pause();   // 5 min sin sonido: descansa el Bluetooth
+                    if (waiting && time - Math.max(fresh, born) > (blue ? 60000 : 8000) && t.getPlayState() == AudioTrack.PLAYSTATE_PLAYING) t.pause();   // sin sonido un rato: descansa (el Bluetooth tarda mas en volver, y por eso espera mas)
                     int have = (int) (wr - rd) - TAPS / 2 - 1;
                     if (have > SIZE / 2) { rd = wr - start - TAPS; frac = 0; have = start; }
                     if (waiting) {
@@ -139,18 +139,15 @@ class Audio {
                     if (waiting) java.util.Arrays.fill(out, 0);
                     else {
                         low = Math.min(low, have);
-                        for (int i = 0; i < CHUNK; i++) {
-                            double ph = frac * PHASES; int f = (int) ph; float m = (float) (ph - f); int a = f * TAPS;
-                            float l = 0, r = 0;
-                            for (int j = 0; j < TAPS; j++) {
-                                float c = sinc[a + j] + (sinc[a + TAPS + j] - sinc[a + j]) * m;
-                                int p = (int) ((rd + j - (TAPS / 2 - 1)) & (SIZE - 1)) * 2;
-                                l += c * ring[p]; r += c * ring[p + 1];
-                            }
-                            if (gain < 48) { l *= gain / 48f; r *= gain / 48f; gain++; }      // entra sin chasquido
-                            out[i * 2] = l / 32768f; out[i * 2 + 1] = r / 32768f;
-                            frac += ratio * base; int n = (int) frac; rd += n; frac -= n;
-                        }
+                        frac = mix(ring, sinc, out, rd, frac, ratio * base);
+                        int step = (int) frac; rd += step; frac -= step;
+                        if (gain < 48) for (int i = 0; i < CHUNK && gain < 48; i++, gain++) { out[i * 2] *= gain / 48f; out[i * 2 + 1] *= gain / 48f; }      // entra sin chasquido
+                    }
+                    float want = level;
+                    if (want != 1 || now != 1) {      // cambia a lo largo del bloque, sin saltos
+                        float by = (want - now) / CHUNK;
+                        for (int i = 0; i < CHUNK; i++) { now += by; out[i * 2] *= now; out[i * 2 + 1] *= now; }
+                        now = want;
                     }
                     int n = t.write(out, 0, out.length, AudioTrack.WRITE_BLOCKING);
                     if (n < 0) { t.release(); t = track(); t.play(); written = 0; under = -1; continue; }   // cambio de salida
@@ -182,6 +179,28 @@ class Audio {
             } finally { t.release(); }
         }
     }
+    /**
+     * Llena un bloque leyendo entre muestras. Devuelve cuanto se avanzo. Aparte y pequeno a proposito: es lo unico que
+     * se repite millones de veces, y asi Android lo compila bien (dentro del bucle principal gastaba cuatro veces mas).
+     */
+    private static double mix(float[] in, float[] co, float[] out, long rd, double at, double go) {
+        for (int i = 0; i < CHUNK; i++) {
+            int whole = (int) at; float ph = (float) (at - whole) * PHASES; int f = Math.min(PHASES - 1, (int) ph), a = f * TAPS; float m = ph - f, l = 0, r = 0;
+            int p = (int) ((rd + whole - (TAPS / 2 - 1)) & (SIZE - 1)) * 2;
+            for (int j = 0; j < TAPS; j += 2, p += 4) {
+                float c = co[a + j], d = co[a + j + 1];
+                c += (co[a + j + TAPS] - c) * m; d += (co[a + j + 1 + TAPS] - d) * m;
+                l += c * in[p] + d * in[p + 2]; r += c * in[p + 1] + d * in[p + 3];
+            }
+            out[i * 2] = l; out[i * 2 + 1] = r; at += go;
+        }
+        return at;
+    }
+
+    private static volatile float level = 1;
+    /** Volumen de Windows, en centesimas de decibelio. */
+    static void windows(int v) { android.util.Log.i("CroacSonido", "volumen de Windows " + v / 100f + " dB"); level = v <= -9900 ? 0 : (float) Math.pow(10, v / 2000.0); }
+
     private int declared() {
         try { return am.getOutputLatency(AudioManager.STREAM_MUSIC); } catch (Throwable e) { return 0; }   // metodo no publico
     }

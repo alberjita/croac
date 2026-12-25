@@ -156,6 +156,29 @@ namespace MonitorTablet
                 }
         }
 
+        // ---- volumen de Windows. La captura es anterior a el, asi que se manda aparte y la tablet lo aplica al reproducir:
+        // no se pierde calidad y responde al momento, sin esperar a lo que ya va de camino.
+        public static volatile bool Reenviar;
+        public static void Seguir()
+        {
+            IMMDevice d = null; IAudioEndpointVolume v = null; string id = null; int visto = Environment.TickCount - 5000, dicho = 1;
+            while (true)
+            {
+                Thread.Sleep(40);
+                if (Estado.Audifonos.Length == 0) { Thread.Sleep(200); dicho = 1; continue; }
+                if (v == null || unchecked(Environment.TickCount - visto) > 1000)
+                {
+                    visto = Environment.TickCount; string otra; IMMDevice x = Salida(out otra);
+                    if (otra != id) { d = x; id = otra; v = Volumen(d); } else Marshal.ReleaseComObject(x);
+                }
+                float db, barra; bool mudo; Ok(v.F(out db), "volumen"); Ok(v.G(out barra), "volumen"); Ok(v.GetMute(out mudo), "volumen");
+                if (mudo && File.Exists(nota)) mudo = false;               // ese silencio lo puso Croac, no el usuario
+                int n = mudo || barra <= 0.001f ? -10000 : (int)Math.Round(Math.Min(0, db) * 100);
+                if (Reenviar) { Reenviar = false; dicho = 1; }
+                if (n != dicho) { dicho = n; Program.Order("ganancia", n); }
+            }
+        }
+
         // ---- silencio en la PC mientras suenan los audifonos. La salida silenciada se apunta en un archivo para devolverla siempre.
         static readonly string nota = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "salida-silenciada.txt");
         static readonly object puerta = new object();

@@ -112,6 +112,7 @@ public class MainActivity extends Activity implements Dashboard.Actions, Link.Or
             else if (name.equals("sonido")) phones.setSound(v != 0);
             else if (name.equals("modo")) phones.setMode(v);
             else if (name.equals("volumen")) phones.setVolume(true, v);
+            else if (name.equals("ganancia")) Audio.windows(v);
             else if (name.equals("probar")) phones.setForce(v != 0);
             else if (name.equals("bluetooth")) phones.power(v != 0);
             else if (name.equals("buscar")) phones.search();
@@ -121,6 +122,13 @@ public class MainActivity extends Activity implements Dashboard.Actions, Link.Or
             else if (name.equals("dormir")) sleep();
             else if (name.equals("oscuro")) { dark = v != 0; cover.setVisibility(dark ? View.VISIBLE : View.GONE); light(); }
         } });
+    }
+    /** Cada 4 s: corriente de la bateria en mA (negativa si se esta vaciando) y su nivel. */
+    public void pulse() {
+        android.os.BatteryManager m = (android.os.BatteryManager) getSystemService(BATTERY_SERVICE);
+        int ma = m.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CURRENT_NOW) / 1000;
+        boolean charging = m.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_STATUS) == android.os.BatteryManager.BATTERY_STATUS_CHARGING;
+        link.number(26, Math.max(0, Math.min(65535, ma + 32768)) << 16 | (charging ? 256 : 0) | m.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY));
     }
     public void lost() { runOnUiThread(new Runnable() { public void run() { sleep(); } }); }
 

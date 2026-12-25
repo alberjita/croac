@@ -116,6 +116,7 @@ namespace MonitorTablet
     static class Video
     {
         static int serial;
+        [DllImport("msvcrt.dll", CallingConvention = CallingConvention.Cdecl)] static extern int memcmp(byte[] a, byte[] b, IntPtr n);
         /// Transmite el monitor s hacia net hasta que alguno de los dos se cierre.
         public static void Run(Screens s, int adapter, int output, string ffmpeg, Stream net, Action<int> sent, Action<string> log, Action<Process> started, bool acks)
         {
@@ -154,7 +155,7 @@ namespace MonitorTablet
                     }
                     Thread t = new Thread(delegate()
                     {
-                        byte[] b = new byte[s.Width * s.Height * 4]; int still = 0; bool any = false; Stopwatch since = Stopwatch.StartNew();
+                        byte[] b = new byte[s.Width * s.Height * 4], antes = new byte[b.Length]; int still = 0; bool any = false; Stopwatch since = Stopwatch.StartNew();
                         try
                         {
                             IAsyncResult c = pipe.BeginWaitForConnection(null, null);
@@ -166,12 +167,15 @@ namespace MonitorTablet
                                     while (Volatile.Read(ref flying) >= 2 && !stop)
                                         if (!ack.WaitOne(250)) Interlocked.Exchange(ref flying, 0);   // se perdio alguna confirmacion
                                 int max = Ajustes.De("cuadros");
-                                if (max < VirtualDisplay.HZ) { int wait = 1000 / max - (int)since.ElapsedMilliseconds; if (wait > 0) Thread.Sleep(wait); }
+                                if (max < VirtualDisplay.HZ) { int wait = 1000 / max - 4 - (int)since.ElapsedMilliseconds; if (wait > 0) Thread.Sleep(wait); }      // 4 ms de margen: Windows entrega cada 8.3, y pasarse por poco haria perder un cuadro entero
                                 // Tras el ultimo cambio repite unos cuadros para que la imagen quieta quede nitida.
                                 bool fresh = cap.Next(!any || still < 8 ? 25 : 250, b);
+                                // Lo que se anima tapado (un fondo en movimiento, un video detras) avisa de cambios que no se ven: no se mandan.
+                                if (fresh && any && memcmp(b, antes, new IntPtr(b.Length)) == 0) { fresh = false; if (still >= 8) Thread.Sleep(4); }
                                 if (fresh) { any = true; still = 0; } else if (!any || ++still > 8) continue;
                                 Interlocked.Increment(ref flying); since.Restart();
                                 pipe.Write(b, 0, b.Length);
+                                byte[] x = antes; antes = b; b = x; if (still > 0) Buffer.BlockCopy(antes, 0, b, 0, b.Length);
                             }
                         }
                         catch (IOException e) { if (!stop) log("captura: " + e.Message); }

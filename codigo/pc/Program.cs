@@ -62,7 +62,7 @@ namespace MonitorTablet
                 cursor = new CursorSender(delegate { return screen; }, Send);
                 Process.GetCurrentProcess().PriorityClass = ProcessPriorityClass.AboveNormal;
                 Log("inicio");
-                Go(AdbLoop); Go(VideoLoop); Go(ControlLoop); Go(StatsLoop); Go(Sonido.Bucle);
+                Go(AdbLoop); Go(VideoLoop); Go(ControlLoop); Go(StatsLoop); Go(Sonido.Bucle); Go(Sonido.Seguir);
                 Ajustes.Cambio += Changed;
                 Microsoft.Win32.SystemEvents.SessionSwitch += delegate(object o, Microsoft.Win32.SessionSwitchEventArgs e)
                 {
@@ -120,6 +120,7 @@ namespace MonitorTablet
         {
             if (k == "pulso" || k == "brillo" || k == "inactividad" || k == "sonido" || k == "modo" || k == "volumen" || k == "volcable") Order(k, Ajustes.De(k));
             else if (k == "calidad") Restart();
+            else if (k == "resolucion") { TcpClient v = video; if (v != null) v.Close(); }      // la tablet vuelve a llamar y recibe el tamano nuevo
             else if (k == "tactil") touch.Release();
             refresh = true;
         }
@@ -236,7 +237,9 @@ namespace MonitorTablet
                             bool side = pos[0] == 1 || pos[0] == 3;
                             Log("tablet conectada, posicion " + pos[0]);
                             touch.Release();
-                            lock (displayGate) { VirtualDisplay.W = side ? 640 : 800; VirtualDisplay.H = side ? 800 : 640; }
+                            lock (displayGate) VirtualDisplay.Size(side);
+                            int wh = VirtualDisplay.W << 16 | VirtualDisplay.H;      // primero, el tamano de la imagen
+                            c.GetStream().Write(new[] { (byte)(wh >> 24), (byte)(wh >> 16), (byte)(wh >> 8), (byte)wh }, 0, 4);
                             while (!quit) Stream(c.GetStream());
                         }
                         catch (IOException e) { Log("video: " + e.Message); }
@@ -280,7 +283,7 @@ namespace MonitorTablet
                     using (TcpClient c = l.AcceptTcpClient())
                     {
                         c.NoDelay = true; c.SendTimeout = 3000; control = c; cursor.Reset(); Estado.Conectada = true;
-                        foreach (string k in new[] { "inactividad", "modo", "volumen", "volcable", "sonido" }) Order(k, Ajustes.De(k)); Order("pulso", Ajustes.De("pulso")); if (Ajustes.De("brillo") > 0) Order("brillo", Ajustes.De("brillo"));
+                        foreach (string k in new[] { "inactividad", "modo", "volumen", "volcable", "sonido" }) Order(k, Ajustes.De(k)); Sonido.Reenviar = true; Order("pulso", Ajustes.De("pulso")); if (Ajustes.De("brillo") > 0) Order("brillo", Ajustes.De("brillo"));
                         Order("oscuro", locked && Ajustes.Si("oscurecer") ? 1 : 0); refresh = true;
                         try
                         {
@@ -289,10 +292,11 @@ namespace MonitorTablet
                                 if (m[0] == 10) Extras.PlayPause();
                                 else if (m[0] == 23) { Estado.Estilo = m[2]; Estado.Posicion = m[3]; Estado.Brillo = m[4] << 8 | m[5]; }
                                 else if (m[0] == 20) { Estado.Decodificador = m[2] << 8 | m[3]; tablet = string.Format("decodificador {0:0.0} ms (max {1:0})", (m[2] << 8 | m[3]) / 10.0, m[4] << 8 | m[5]); }
+                                else if (m[0] == 26) { Estado.Corriente = (m[2] << 8 | m[3]) - 32768; Estado.Bateria = m[4] << 8 | m[5]; }
                                 else if (m[0] == 24) { Estado.Retraso = m[2] << 8 | m[3]; Estado.Cortes = m[4] << 8 | m[5]; }
                                 else if (m[0] == 25) Ajustes.Pon(m[3] == 1 ? "volcable" : "volumen", m[4] << 8 | m[5]);     // lo cambiaron en la tablet o en los audifonos
                                 else if (m[0] == 31) { byte[] t = new byte[m[2] << 8 | m[3]]; Flv.Full(n, t, t.Length); Estado.Bluetooth = Encoding.UTF8.GetString(t); }
-                                else if (m[0] == 30) { byte[] t = new byte[m[2] << 8 | m[3]]; Flv.Full(n, t, t.Length); Estado.Audifonos = Encoding.UTF8.GetString(t); Estado.Retraso = 0; if (t.Length > 0) Log("audifonos: " + Estado.Audifonos); }
+                                else if (m[0] == 30) { byte[] t = new byte[m[2] << 8 | m[3]]; Flv.Full(n, t, t.Length); Estado.Audifonos = Encoding.UTF8.GetString(t); Sonido.Reenviar = true; Estado.Retraso = 0; if (t.Length > 0) Log("audifonos: " + Estado.Audifonos); }
                                 else if (m[0] == 21) Send("E" + (m[2] << 24 | m[3] << 16 | m[4] << 8 | m[5]));
                                 else if (m[0] == 22) { Estado.Cable = m[2] << 8 | m[3]; Log("tablet: " + tablet + ", ida y vuelta por cable " + (m[2] << 8 | m[3]) / 10.0 + " ms"); }
                                 else if (Ajustes.Si("tactil")) touch.Event(m[0], m[1], m[2] << 8 | m[3], m[4] << 8 | m[5]); }
@@ -309,12 +313,12 @@ namespace MonitorTablet
         {
             PanelTablet.Stats s = new PanelTablet.Stats(); Extras x = new Extras(); CultureInfo es = new CultureInfo("es-MX");
             Stopwatch data = Stopwatch.StartNew(), alive = Stopwatch.StartNew(), rate = Stopwatch.StartNew(), log = Stopwatch.StartNew();
-            long f1 = 0, f30 = 0, b30 = 0; int minute = -1;
+            long b1 = 0, f1 = 0, f30 = 0, b30 = 0; int minute = -1;
             s.Update();
             while (!quit)
             {
                 Thread.Sleep(100);
-                if (rate.ElapsedMilliseconds >= 1000) { Estado.Cuadros = (int)((frames - f1) * 1000 / rate.ElapsedMilliseconds); f1 = frames; rate.Restart(); }
+                if (rate.ElapsedMilliseconds >= 1000) { Estado.Cuadros = (int)((frames - f1) * 1000 / rate.ElapsedMilliseconds); Estado.Caudal = (int)((bytes - b1) * 8 / 1000 * 1000 / Math.Max(1, rate.ElapsedMilliseconds)); b1 = bytes; f1 = frames; rate.Restart(); Ajustes.Releer(); }
                 if (log.ElapsedMilliseconds >= 30000)
                 {
                     if (video != null) Log(string.Format("{0} cuadros/s, {1} KB/s, toques {2} ok {3} fallidos (error {4})", (frames - f30) / 30, (bytes - b30) / 30720, touch.Injected, touch.Failed, touch.LastError));
