@@ -123,7 +123,7 @@ namespace MonitorTablet
             if (k == "pulso" || k == "brillo" || k == "inactividad" || k == "sonido" || k == "modo" || k == "volumen" || k == "volcable") Order(k, Ajustes.De(k));
             else if (k == "panel") Repartir();
             else if (k == "calidad" || k == "procesador") Restart();
-            else if (k == "resolucion") { TcpClient v = video; if (v != null) v.Close(); }      // la tablet vuelve a llamar y recibe el tamano nuevo
+            else if (k == "resolucion" || k == "nitidez") { TcpClient v = video; if (v != null) v.Close(); }      // la tablet vuelve a llamar y recibe el tamano nuevo
             else if (k == "tactil") touch.Release();
             refresh = true;
         }
@@ -246,6 +246,7 @@ namespace MonitorTablet
                             // Queda vivo un monitor anterior con otras medidas (Croac se reinicio deprisa): se crea de nuevo, una sola vez.
                             if (hr != 0 && !otra) { otra = true; display.Remove(); Thread.Sleep(700); display.Add(); Thread.Sleep(300); continue; }
                             for (int k = 0; k < 40 && ((s = Screens.Find()) == null || s.Width != VirtualDisplay.W || s.Height != VirtualDisplay.H); k++) Thread.Sleep(25); }
+                        if (s != null && s.Width == VirtualDisplay.W && !VirtualDisplay.Escalar(s.Name)) { Log("Windows no deja cambiar la escala: sin alta nitidez"); display.Add(); continue; }
                         if (s != null) { screen = s; return s; }
                     }
                     if (i == 15) Screens.Extend();
@@ -283,8 +284,10 @@ namespace MonitorTablet
                             Log("tablet conectada, posicion " + pos[0] + ", zona de " + zw + "x" + zh);
                             touch.Release();
                             lock (displayGate) VirtualDisplay.Size(zw, zh);
-                            int wh = VirtualDisplay.W << 16 | VirtualDisplay.H;      // primero, el tamano de la imagen
-                            c.GetStream().Write(new[] { (byte)(wh >> 24), (byte)(wh >> 16), (byte)(wh >> 8), (byte)wh }, 0, 4);
+                            // Primero, el tamano de la imagen que viaja y el del monitor (para colocar el cursor).
+                            byte[] med = new byte[8]; int[] mv = { VirtualDisplay.EW, VirtualDisplay.EH, VirtualDisplay.W, VirtualDisplay.H };
+                            for (int i = 0; i < 4; i++) { med[i * 2] = (byte)(mv[i] >> 8); med[i * 2 + 1] = (byte)mv[i]; }
+                            c.GetStream().Write(med, 0, 8);
                             while (!quit) Stream(c.GetStream());
                         }
                         catch (IOException e) { Log("video: " + e.Message); }

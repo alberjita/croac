@@ -95,7 +95,8 @@ class ScreenView extends SurfaceView implements SurfaceHolder.Callback2 {
             sock.getOutputStream().write(new byte[] {(byte) pos.index, (byte) (zw >> 8), (byte) zw, (byte) (zh >> 8), (byte) zh});
             DataInputStream in = new DataInputStream(new BufferedInputStream(sock.getInputStream(), 1 << 17));
             int size = in.readInt(), n;
-            cursor.video(size >>> 16, size & 0xffff);
+            int screen = in.readInt();
+            cursor.video(screen >>> 16, screen & 0xffff);
             n = in.readInt();   // despues del tamano, espera al primer cuadro antes de abrir el decodificador
             MediaFormat f = MediaFormat.createVideoFormat("video/avc", size >>> 16, size & 0xffff);
             f.setInteger("vdec-lowlatency", 1);   // clave de MediaTek; otros la ignoran

@@ -21,6 +21,8 @@ namespace MonitorTablet
             { "cuadros", 60 },     // maximo de cuadros por segundo; la tablet no muestra mas de 60
             { "resolucion", 100 }, // tamano del monitor, en porcentaje de lo que ocupa en la tablet
             { "procesador", 0 },   // 1: comprimir con el procesador aunque haya tarjeta grafica
+            { "nitidez", 0 },      // mas puntos con la misma letra: sube a la vez la resolucion y la escala de Windows
+            { "escala", 0 },       // la que puso Croac en el monitor de la tablet, para poder quitarla
             { "tactil", 1 },
             { "dormir", 1 },       // al apagar la PC, la tablet vuelve a su menu y se duerme
             { "inactividad", 60 }, // segundos hasta que se apaga su pantalla

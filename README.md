@@ -145,6 +145,8 @@ En **Video** elige un modo:
 
 La **resolución** cambia el tamaño del escritorio: más baja, la letra se ve más grande; más alta, caben más cosas. Algunos navegadores no se encogen lo suficiente (Opera GX pide 660 puntos de ancho) y se salen por la derecha. Por eso una de las opciones es siempre la más baja en la que caben. Los modos no cambian la resolución.
 
+**Alta nitidez** define más las letras y los videos sin cambiarles el tamaño. En pantallas grandes sube a la vez los puntos y la escala de Windows. Si el espacio de trabajo es menor de 800 × 600, Windows no admite esa escala: entonces la PC amplía la imagen y la enfoca antes de enviarla.
+
 Croac comprime el video con la tarjeta gráfica (NVIDIA, AMD o Intel). Si no hay ninguna compatible, usa el procesador.
 
 ### 7. Sonido en los audífonos (opcional)

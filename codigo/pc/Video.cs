@@ -131,6 +131,12 @@ namespace MonitorTablet
             }
             log("codificador: libx264, con el procesador"); return elegido = "libx264";
         }
+        /// Lanczos conserva los bordes de las letras mejor que el estirado de la tablet; cas las enfoca sin halos.
+        static string Ampliar(Screens s)
+        {
+            int w = VirtualDisplay.EW, h = VirtualDisplay.EH; if (w == s.Width && h == s.Height) return "";
+            return "-vf scale=" + w + ":" + h + ":flags=lanczos,format=yuv420p,cas=0.45:planes=1 ";
+        }
         static string Opciones(string c)
         {
             if (c == "h264_nvenc") return "-c:v h264_nvenc -preset p1 -tune ull -zerolatency 1 -delay 0 -rc cbr";
@@ -147,7 +153,7 @@ namespace MonitorTablet
             using (Capture cap = new Capture(adapter, output, s.Width, s.Height))
             {
                 ProcessStartInfo i = new ProcessStartInfo(ffmpeg, "-hide_banner -loglevel error -fflags nobuffer -probesize 32 -analyzeduration 0 -f rawvideo -pixel_format bgr0 -video_size "
-                    + s.Width + "x" + s.Height + " -framerate " + VirtualDisplay.HZ + " -i \\\\.\\pipe\\" + name + " -fps_mode passthrough " + Opciones(cod)
+                    + s.Width + "x" + s.Height + " -framerate " + VirtualDisplay.HZ + " -i \\\\.\\pipe\\" + name + " -fps_mode passthrough " + Ampliar(s) + Opciones(cod)
                     + " -b:v " + Ajustes.De("calidad") + "M -bufsize " + Ajustes.De("calidad") * 25 + "k -g 600 -bf 0 -profile:v high -f flv -flvflags no_duration_filesize -flush_packets 1 pipe:1");
                 i.UseShellExecute = false; i.CreateNoWindow = true; i.RedirectStandardOutput = true; i.RedirectStandardError = true;
                 using (Process p = Process.Start(i))

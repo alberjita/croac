@@ -18,10 +18,29 @@ namespace MonitorTablet
         static bool DeFabrica(int z) { return z == 50 || z == 75 || z == 100 || z == 125 || z == 150; }      // las que el controlador ofrece sin crear otro monitor
         /// El porcentaje mas bajo en el que cabe Opera GX con cualquier giro: la letra mas grande sin cortar nada.
         public static int Justa { get { return (Util * 100 + Math.Min(BW, BH) - 1) / Math.Min(BW, BH); } }
+        public static int DW = BW, DH = BH;  // el espacio de trabajo: lo que cabe en pantalla, sin contar la escala
+        public static int EW = BW, EH = BH;  // tamano con que viaja la imagen
+        public static int Zoom = 100;        // escala de Windows que le corresponde
+        static bool propia;                  // la medida no es de las que el controlador da hechas: necesita su propio monitor
         public static void Size(int w, int h)
         {
-            int z = Ajustes.De("resolucion"); BW = w; BH = h; W = w * z / 100; H = h * z / 100;
-            if (!DeFabrica(z)) { W = (W + 7) / 8 * 8; H = (H + 7) / 8 * 8; }
+            int z = Ajustes.De("resolucion"); BW = w; BH = h; DW = w * z / 100; DH = h * z / 100; propia = !DeFabrica(z); Zoom = 100;
+            if (propia) { DW = (DW + 7) / 8 * 8; DH = (DH + 7) / 8 * 8; }
+            W = EW = DW; H = EH = DH;
+            if (!Ajustes.Si("nitidez") || DW >= BW) return;
+            // Windows ignora la escala si queda menos de 800x600 de espacio. En ese caso la PC amplia la imagen y la enfoca antes de enviarla.
+            if (Math.Max(DW, DH) < 800 || Math.Min(DW, DH) < 600) { EW = BW; EH = BH; return; }
+            // La primera escala que iguala o supera los pixeles de la tablet: todo se ve igual de grande, pero mas definido.
+            foreach (int e in new[] { 125, 150, 175, 200 }) { Zoom = e; if (DW * e / 100 >= BW) break; }
+            W = (DW * Zoom / 100 + 7) / 8 * 8; H = (DH * Zoom / 100 + 7) / 8 * 8; propia = true; EW = W; EH = H;
+        }
+        /// Pone en Windows la escala que toca. Si no se puede, vuelve al tamano normal: sin ella la letra saldria diminuta.
+        public static bool Escalar(string nombre)
+        {
+            int puesta = Ajustes.De("escala");
+            if (Zoom == 100) { if (puesta != 0) { Escala.Pon(nombre, 100); Ajustes.Poner("escala", 0); } return true; }      // la que elija el usuario no se toca
+            if (Escala.Pon(nombre, Zoom)) { Ajustes.Poner("escala", Zoom); return true; }
+            Ajustes.Poner("nitidez", 0); Size(BW, BH); return false;
         }
 
         static Guid iface = new Guid("e5bcc234-1e0c-418a-a0d4-ef8b7501414d");
@@ -73,7 +92,7 @@ namespace MonitorTablet
         public void Add()
         {
             // Se crea una sola vez, apaisado. Quitarlo y crearlo en cada giro hacia que Windows recolocara todas las ventanas.
-            bool otra = !DeFabrica(Ajustes.De("resolucion"));      // una medida a proposito necesita su propio monitor
+            bool otra = propia;
             int nw = otra ? Math.Max(W, H) : Math.Max(BW, BH), nh = otra ? Math.Min(W, H) : Math.Min(BW, BH);
             if (ping != null && cw == nw && ch == nh) return;
             if (ping != null) { Remove(); Thread.Sleep(500); }       // cambio el reparto de la pantalla: hace falta otro monitor

@@ -224,7 +224,7 @@ namespace MonitorTablet
             sync.Add(delegate
             {
                 int ma = Estado.Corriente;
-                e.Text = !Estado.Conectada ? "La tablet no est\u00e1 conectada." : "Ahora: " + VirtualDisplay.W + " \u00d7 " + VirtualDisplay.H + ", " + Estado.Cuadros + " cuadros por segundo, " + (Estado.Caudal / 1000.0).ToString("0.0") + " Mb/s."
+                e.Text = !Estado.Conectada ? "La tablet no est\u00e1 conectada." : "Ahora: " + VirtualDisplay.DW + " \u00d7 " + VirtualDisplay.DH + (VirtualDisplay.EW != VirtualDisplay.DW ? " en alta nitidez" : "") + ", " + Estado.Cuadros + " cuadros por segundo, " + (Estado.Caudal / 1000.0).ToString("0.0") + " Mb/s."
                     + (ma == -32768 ? "" : "\nBater\u00eda de la tablet: " + (Estado.Bateria & 255) + " %. " + (ma < 0 ? "Ahora no carga: gasta " + -ma + " mA." : (Estado.Bateria & 256) != 0 ? "Carga con " + ma + " mA, descontado lo que gasta." : ""));
             });
 
@@ -246,6 +246,7 @@ namespace MonitorTablet
                 if (z != 100 && (Math.Min(a, h) < 440 || Math.Max(a, h) > 1920) || tam.Count == 4) continue; tam.Add(z); medidas.Add(a + " \u00d7 " + h);
             }
             Fila(p, "Resoluci\u00f3n", "Cuanto m\u00e1s baja, m\u00e1s grande se ve la letra. Con menos de 660 de ancho, Opera GX se sale por la derecha.", Tramos("resolucion", tam.ToArray(), null, medidas.ToArray()));
+            Fila(p, "Alta nitidez", "Letras y videos del mismo tama\u00f1o, pero m\u00e1s definidos. Se nota en las resoluciones bajas.", Llave("nitidez"));
             Fila(p, "Cuadros por segundo", "La tablet muestra 60. Con 120 el retraso casi no baja y gasta m\u00e1s; con 30 ahorra.", Tramos("cuadros", new[] { 30, 60, 120 }, ""));
             Fila(p, "Calidad de imagen", "M\u00e1s calidad da texto m\u00e1s n\u00edtido con movimiento.", Tramos("calidad", new[] { 8, 16, 24, 40 }, null, "8 Mb/s", "16 Mb/s", "24 Mb/s", "40 Mb/s"));
             Fila(p, "Imagen congelada o con fallos", "Vuelve a empezar la transmisi\u00f3n. Tarda un segundo.", Boton("Reconectar imagen", Program.Restart));
