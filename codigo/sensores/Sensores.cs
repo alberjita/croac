@@ -1,7 +1,6 @@
 // Lector con permisos de administrador: temperatura del procesador y FPS del programa en primer plano.
 // Solo escribe en 127.0.0.1:27512; no acepta ordenes de nadie.
 using System;
-using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
@@ -15,8 +14,7 @@ using System.Threading;
 static class Sensores
 {
     static readonly string Dir = AppDomain.CurrentDomain.BaseDirectory;
-    static readonly object gate = new object();
-    static Dictionary<string, Dictionary<string, int>> presents = new Dictionary<string, Dictionary<string, int>>(StringComparer.OrdinalIgnoreCase);
+    static readonly Cuadros cuadros = new Cuadros();
     static volatile string line = "-1;-1;";
     static Process pm;
 
@@ -67,7 +65,6 @@ static class Sensores
     {
         LibreHardwareMonitor.Hardware.Computer pc = new LibreHardwareMonitor.Hardware.Computer();
         pc.IsCpuEnabled = true; pc.Open();
-        Stopwatch w = Stopwatch.StartNew();
         while (true)
         {
             Thread.Sleep(1000);
@@ -79,14 +76,8 @@ static class Sensores
                     if (s.SensorType == LibreHardwareMonitor.Hardware.SensorType.Temperature && s.Value.HasValue
                         && (s.Name == "CPU Package" || s.Name.StartsWith("Core (Tctl") || t < 0 && s.Name == "Core Max")) t = s.Value.Value;
             }
-            Dictionary<string, Dictionary<string, int>> n;
-            lock (gate) { n = presents; presents = new Dictionary<string, Dictionary<string, int>>(StringComparer.OrdinalIgnoreCase); }
-            double secs = w.Elapsed.TotalSeconds; w.Restart();
             string app = "", exe = ""; Foreground(ref exe, ref app);
-            // Los navegadores dibujan desde otro proceso con el mismo nombre: cuenta el que mas cuadros presenta.
-            int max = 0; Dictionary<string, int> by;
-            if (exe.Length > 0 && n.TryGetValue(exe, out by)) foreach (int v in by.Values) max = Math.Max(max, v);
-            line = string.Format(CultureInfo.InvariantCulture, "{0:0};{1};{2}", t, max == 0 ? -1 : (int)Math.Round(max / secs), app.Replace(';', ' ').Replace('\n', ' '));
+            line = string.Format(CultureInfo.InvariantCulture, "{0:0};{1};{2}", t, exe.Length == 0 ? -1 : cuadros.De(exe, DateTime.UtcNow), app.Replace(';', ' ').Replace('\n', ' '));
         }
     }
 
@@ -108,23 +99,12 @@ static class Sensores
 
     static void Frames()
     {
-        ProcessStartInfo i = new ProcessStartInfo(Path.Combine(Dir, "PresentMon.exe"), "--output_stdout --stop_existing_session --session_name MonitorTablet --no_console_stats --no_track_gpu --no_track_input --no_track_display");
+        ProcessStartInfo i = new ProcessStartInfo(Path.Combine(Dir, "PresentMon.exe"), "--output_stdout --v1_metrics --stop_existing_session --session_name MonitorTablet --no_console_stats --no_track_gpu --no_track_input --no_track_display");
         i.UseShellExecute = false; i.CreateNoWindow = true; i.RedirectStandardOutput = true;
         using (pm = Process.Start(i))
         {
-            string s; int app = -1, pid = -1;
-            while ((s = pm.StandardOutput.ReadLine()) != null)
-            {
-                string[] c = s.Split(',');
-                if (app < 0) { app = Array.IndexOf(c, "Application"); pid = Array.IndexOf(c, "ProcessID"); if (pid < 0) app = -1; continue; }
-                if (c.Length <= pid) continue;
-                lock (gate)
-                {
-                    Dictionary<string, int> by;
-                    if (!presents.TryGetValue(c[app], out by)) presents[c[app]] = by = new Dictionary<string, int>();
-                    int n; by.TryGetValue(c[pid], out n); by[c[pid]] = n + 1;
-                }
-            }
+            string s; cuadros.Vaciar();
+            while ((s = pm.StandardOutput.ReadLine()) != null) cuadros.Linea(s, DateTime.UtcNow);
         }
     }
 }
