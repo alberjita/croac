@@ -180,6 +180,7 @@ En **Pantalla** decides qué hace la tablet cuando la PC se va:
 | No se instala la app | Desbloquea la tablet. En algunas marcas hay que activar también «Instalar por USB» |
 | La imagen se congela | **Video > Reconectar imagen** |
 | Quieres usar otro equipo | **Mi tablet > Usar otra tablet**, y conéctalo |
+| Apagada y cargando, no enciende con su botón | Le pasa a algunas tablets MediaTek con LineageOS genérico. Mira [`codigo/android/encendido`](codigo/android/encendido) |
 | Otra cosa | Mira `programa\registro.txt` |
 
 > [!NOTE]

@@ -1,0 +1,20 @@
+# Boton de encendido con la tablet apagada y cargando. Va en /vendor/etc/init/
+# LineageOS arranca el programa de carga sin permiso para reiniciar ni apagar (SYS_BOOT): el boton no encendia la tablet
+# y al quitar el cable tampoco se apagaba. Aqui se arranca igual, pero con el permiso.
+on charger
+    stop gsicharger
+    start croac_carga
+    start croac_boton
+
+service croac_carga /system/bin/charger
+    user system
+    group system shell input graphics wakelock
+    capabilities SYS_BOOT BLOCK_SUSPEND
+    disabled
+
+# Una pulsacion corta basta; sin esto hay que mantener el boton 2 segundos.
+service croac_boton /system/bin/sh /vendor/etc/croac-boton.sh
+    user root
+    group root input system
+    seclabel u:r:su:s0
+    disabled
