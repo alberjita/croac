@@ -19,6 +19,9 @@ namespace MonitorTablet
         [DllImport("user32.dll")] static extern bool DrawIconEx(IntPtr dc, int x, int y, IntPtr h, int w, int hh, int step, IntPtr br, int f);
         [DllImport("gdi32.dll")] static extern bool DeleteObject(IntPtr h);
         [DllImport("winmm.dll")] static extern int timeBeginPeriod(int ms);
+        [StructLayout(LayoutKind.Sequential)] struct PUNTO { public int X, Y; }
+        [DllImport("user32.dll")] static extern bool SetCursorPos(int x, int y);
+        [DllImport("user32.dll")] static extern IntPtr MonitorFromPoint(PUNTO p, int f);
 
         readonly Func<Screens> screen; readonly Func<string, bool> send;
         volatile bool reset;
@@ -30,8 +33,20 @@ namespace MonitorTablet
         }
         public void Reset() { reset = true; }
 
+        static bool Hay(int x, int y) { PUNTO p; p.X = x; p.Y = y; return MonitorFromPoint(p, 0) != IntPtr.Zero; }
+        /// Windows no deja pasar a otra pantalla por los ultimos 6 pixeles de las esquinas de arriba: el cursor se quedaba atorado al salir de la tablet.
+        /// Si llega al borde moviendose hacia fuera y al otro lado hay una pantalla, pasa.
+        static void Esquina(Screens s, int x, int y, int ax, int ay)
+        {
+            int l = x - s.X, a = y - s.Y, r = s.Width - 1 - l, b = s.Height - 1 - a;
+            if (Math.Min(l, r) > 5 || Math.Min(a, b) > 5) return;
+            int v = a == 0 && ay > y ? -1 : b == 0 && ay < y ? 1 : 0, h = l == 0 && ax > x ? -1 : r == 0 && ax < x ? 1 : 0;
+            if (v != 0 && Hay(x, y + v)) SetCursorPos(x, y + 2 * v); else if (h != 0 && Hay(x + h, y)) SetCursorPos(x + 2 * h, y);
+        }
+
         void Loop()
         {
+            int ax = 0, ay = 0; bool dentro = false;      // donde estaba en la vuelta anterior
             string last = ""; IntPtr shape = IntPtr.Zero; Dictionary<IntPtr, string> cache = new Dictionary<IntPtr, string>();
             while (true)
             {
@@ -49,8 +64,11 @@ namespace MonitorTablet
                         if (d != null) send(d);
                         shape = i.h;
                     }
+                    if (dentro) Esquina(s, i.X, i.Y, ax, ay);
+                    ax = i.X; ay = i.Y; dentro = true;
                     now = "C" + (i.X - s.X) + " " + (i.Y - s.Y);      // en pixeles del monitor: la tablet escala el cursor junto con el video
                 }
+                else dentro = false;
                 if (now != last) { if (send(now)) last = now; }
                 Thread.Sleep(now == "C-" ? 8 : 3);
             }
