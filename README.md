@@ -70,7 +70,8 @@ La tablet solo muestra 60 imágenes por segundo, así que «Rápido» apenas gan
 
 ### 1. Prepara lo que no es Croac
 
-- Instala un Android limpio, como LineageOS, en la tablet o el teléfono que ya no uses (Android 8 o superior).
+- Usa una tablet o un teléfono con **Android 8 o superior**, depuración USB y un cable que transmita datos. No sirve para iPad ni iPhone.
+- Cambiarle el sistema es opcional: Croac se instala igual en el Android de fábrica. Uno limpio, como LineageOS, ayuda si el equipo va lento o su Android es muy viejo, pero cada modelo tiene su propio método y algunos no lo permiten.
 - Activa la depuración USB en sus opciones de desarrollador.
 - Instala [Apollo](https://github.com/ClassicOldSong/Apollo) en tu PC con Windows 11: trae el controlador del monitor virtual.
 - Instala [Git para Windows](https://git-scm.com/download/win).
@@ -181,6 +182,8 @@ En **Pantalla** decides qué hace la tablet cuando la PC se va:
 | La imagen se congela | **Video > Reconectar imagen** |
 | Quieres usar otro equipo | **Mi tablet > Usar otra tablet**, y conéctalo |
 | Apagada y cargando, no enciende con su botón o queda iluminada en negro | Le pasa a algunas tablets MediaTek con LineageOS genérico. Mira [`codigo/android/encendido`](codigo/android/encendido) |
+| El cursor salta a la tablet aunque no esté encima de ella | **Configuración > Sistema > Pantalla > Varias pantallas**: desmarca «Facilitar el movimiento del cursor entre pantallas» |
+| El video o la página se corta por la derecha | Maximiza la ventana o ponla a pantalla completa: Croac la ajusta al ancho de la tablet |
 | Otra cosa | Mira `programa\registro.txt` |
 
 > [!NOTE]
@@ -214,6 +217,7 @@ flowchart LR
 ## Bueno saberlo
 
 - El contenido protegido, como Netflix, se ve en negro: es su protección contra capturas, y Croac no la toca.
+- El arreglo de [`codigo/android/encendido`](codigo/android/encendido) es solo para tablets MediaTek con LineageOS genérico. Lo demás no depende del modelo.
 - Todo pasa por el cable. Croac solo sale a internet para medir el ping del panel.
 - Si la tablet no reconoce audífonos de cable en un Android genérico (GSI): *Phh Treble Settings > Misc features > Use alternate way to detect headsets*, y reiníciala.
 

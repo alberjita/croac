@@ -59,7 +59,7 @@ namespace MonitorTablet
                 byte[] lim = new byte[144]; BitConverter.GetBytes(0x2000).CopyTo(lim, 16);
                 SetInformationJobObject(job, 9, lim, lim.Length);
                 touch = new Touch(delegate { return screen; });
-                cursor = new CursorSender(delegate { return screen; }, Send);
+                cursor = new CursorSender(delegate { return screen; }, Send); Encaje.Empezar(delegate { return screen; });
                 Process.GetCurrentProcess().PriorityClass = ProcessPriorityClass.AboveNormal;
                 Log("inicio");
                 Go(AdbLoop); Go(VideoLoop); Go(ControlLoop); Go(StatsLoop); Go(Sonido.Bucle); Go(Sonido.Seguir);
