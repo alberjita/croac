@@ -169,7 +169,7 @@ Instala el controlador PawnIO y un lector aparte, para que Croac no necesite per
 En **Pantalla** decides qué hace la tablet cuando la PC se va:
 
 - **Suspender la tablet con la PC** (activado): al apagar, reiniciar o suspender la PC, la tablet apaga su pantalla, como si pulsaras una vez su botón. Despierta sola cuando vuelve la PC.
-- **Apagar la tablet del todo** (desactivado): si la PC se apaga dentro del horario que elijas, de 19:00 a 6:00 si no lo cambias, la tablet también se apaga. Un reinicio solo la suspende. Croac no puede encenderla: hay que usar su botón.
+- **Apagar la tablet del todo** (desactivado): si la PC se apaga dentro del horario que elijas, de 19:00 a 6:00 si no lo cambias, la tablet también se apaga. Un reinicio solo la suspende. Para encenderla hay que usar su botón, salvo que instales [este añadido](codigo/android/encendido), que la enciende con la PC en algunas tablets MediaTek.
 
 ### Si algo falla
 
@@ -180,7 +180,7 @@ En **Pantalla** decides qué hace la tablet cuando la PC se va:
 | No se instala la app | Desbloquea la tablet. En algunas marcas hay que activar también «Instalar por USB» |
 | La imagen se congela | **Video > Reconectar imagen** |
 | Quieres usar otro equipo | **Mi tablet > Usar otra tablet**, y conéctalo |
-| Apagada y cargando, no enciende con su botón | Le pasa a algunas tablets MediaTek con LineageOS genérico. Mira [`codigo/android/encendido`](codigo/android/encendido) |
+| Apagada y cargando, no enciende con su botón o queda iluminada en negro | Le pasa a algunas tablets MediaTek con LineageOS genérico. Mira [`codigo/android/encendido`](codigo/android/encendido) |
 | Otra cosa | Mira `programa\registro.txt` |
 
 > [!NOTE]

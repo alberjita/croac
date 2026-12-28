@@ -12,7 +12,7 @@ service croac_carga /system/bin/charger
     capabilities SYS_BOOT BLOCK_SUSPEND
     disabled
 
-# Una pulsacion corta basta; sin esto hay que mantener el boton 2 segundos.
+# Una pulsacion corta basta (sin esto hay que mantener el boton 2 segundos), se enciende con la PC y apaga la luz de la pantalla.
 service croac_boton /system/bin/sh /vendor/etc/croac-boton.sh
     user root
     group root input system
